@@ -17,7 +17,7 @@ Ambas as formas exigem que o chamador forneca os detalhes do endpoint
 programaticamente — o framework nunca procura arquivos de configuracao
 implicitamente.
 
-### Forma A — construcao programatica
+### Forma A — construção programática
 
 ```go
 client := mcp.New("https://mcp.example.com/sse",
@@ -33,7 +33,7 @@ for _, t := range tools {
 }
 ```
 
-### Forma B — arquivo de configuracao JSON
+### Forma B — arquivo de configuração JSON
 
 `mcp.LoadConfig` le um arquivo JSON, cria um cliente por entrada de servidor
 e os inicializa. O caminho do arquivo e fornecido pelo chamador. O campo opcional
@@ -60,6 +60,10 @@ deadline do client.
   ]
 }
 ```
+
+Os valores dos headers são usados literalmente: o `LoadConfig` não expande
+referências `${ENV}`. Mantenha fora do git um arquivo com token real, ou crie
+o client em Go: `mcp.New(endpoint, mcp.WithHeader("Authorization", "Bearer "+os.Getenv("TOKEN")))`.
 
 ```go
 clients, err := mcp.LoadConfig(ctx, "/etc/auditor/mcp-servers.json",
@@ -98,7 +102,7 @@ NAO e um erro de Go: o adapter retorna o conteudo textual (prefixado com
 `[tool error]`) para que o modelo possa observar e se recuperar. Apenas
 falhas HTTP ou JSON-RPC viram erros de Go.
 
-## Opcoes
+## Opções
 
 - `mcp.WithHTTPClient(*http.Client)` — usa um client custom como esta (incl. `Timeout: 0` para desligar o deadline do client).
 - `mcp.WithHTTPTimeout(time.Duration)` — define o timeout do client default da lib (ignorado se `WithHTTPClient` foi setado). Nao-positivo desliga o deadline do client.
@@ -111,7 +115,7 @@ falhas HTTP ou JSON-RPC viram erros de Go.
   `allow` (deny-by-default ao filtrar). Prefira isso a anexar o catalogo
   inteiro de `ListTools` a um agent.
 
-## Seguranca
+## Segurança
 
 - Todos os corpos de resposta sao lidos com `io.LimitReader` (limite de
   16 MiB, `MaxMCPResponseBytes`). A paginacao de `tools/list` e limitada
@@ -128,10 +132,10 @@ falhas HTTP ou JSON-RPC viram erros de Go.
   `WithHTTPTimeout`, um `WithHTTPClient` custom, ou o campo JSON
   `"timeout"` por servidor (`"0s"` desliga o deadline do client). Prefira
   tambem um deadline explicito no `context`.
-- Trate endpoints MCP como **confiaveis** — veja [Modelo de ameaca](#modelo-de-ameaca).
+- Trate endpoints MCP como **confiáveis** — veja [Modelo de ameaça](#modelo-de-ameaça).
 
 
-## Modelo de ameaca
+## Modelo de ameaça
 
 Servidores MCP sao tratados como **codigo confiavel**, equivalente a um
 binario local de tool que voce escolheu rodar. A lib nao faz sandbox de

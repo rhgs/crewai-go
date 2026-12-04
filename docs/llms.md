@@ -453,17 +453,6 @@ are safe for concurrent use.
 
 ## Logging
 
-To mask likely secrets in log messages and string attributes (best-effort, opt-in):
-
-```go
-log := slog.New(crewai.RedactHandler(
-    slog.NewJSONHandler(os.Stderr, &slog.HandlerOptions{Level: slog.LevelInfo}),
-))
-crew.WithLogger(log)
-```
-
-
-
 The executor emits structured logs through `*log/slog`. Inject a logger on
 `Crew` (and optionally `Agent`) before calling `Kickoff`:
 
@@ -494,6 +483,15 @@ text logger on stderr at `LevelDebug` when `Crew.Verbose` is true and
 **Thread-safety.** `WithLogger` is **not concurrent-safe** — set it before
 calling `Kickoff`/`Execute` and do not mutate it concurrently. Multiple
 sequential calls are idempotent (last call wins).
+
+**Redaction.** To mask likely secrets in log messages and string attributes (best-effort, opt-in):
+
+```go
+log := slog.New(crewai.RedactHandler(
+    slog.NewJSONHandler(os.Stderr, &slog.HandlerOptions{Level: slog.LevelInfo}),
+))
+crew.WithLogger(log)
+```
 
 ### Logged events
 

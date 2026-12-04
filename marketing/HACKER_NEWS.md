@@ -1,43 +1,47 @@
 # Show HN draft — Hacker News
 
 **Title (≤ 80 chars):**
-crewai-go: idiomatic Go port of CrewAI, zero dependencies
+Show HN: crewai-go – idiomatic Go port of CrewAI, zero dependencies
 
 **Body:**
 
 Hi HN,
 
-I just shipped **v0.4.0** of **crewai-go**, an idiomatic Go port of
+I just shipped **v1.2.0** of **crewai-go**, an idiomatic Go port of
 [CrewAI](https://github.com/crewAIInc/crewAI) (Python). It lets you build
 teams of agents that collaborate via LLMs to complete tasks.
 
 The whole library is **zero external dependencies** — pure Go standard
-library. No Pydantic, no langchain, no litellm, no chromadb. That means
-the binary is small, the build is fast, the audit surface is small, and
-it cross-compiles to any GOOS/GOARCH with a single command.
+library. No Pydantic, no langchain, no litellm, no vector DB client. The
+binary is small, the build is fast, the audit surface is small, and it
+cross-compiles to any GOOS/GOARCH with a single command. The API has been
+stable since v1.0.0 (semver; breaking changes would need /v2).
 
 What it does today:
 
-- **Sequential**, **Hierarchical**, and **Staged** process orchestration
-  (stages run sequentially; tasks within a stage run concurrently).
-- **ReAct** loop + provider-native tool calling (OpenAI, Anthropic,
-  Ollama) with automatic fallback to ReAct when unsupported.
-- **Agentic loop** (opt-in Plan–Execute–Evaluate–Refine) with independent
-  evaluator and bounded refinements.
-- **Web search**: 7 pluggable providers (Wikipedia, LangSearch,
-  Serpstack, DuckDuckGo, Google, Brave) with SSRF protection and DNS
-  rebinding prevention.
-- **Structured output** with JSON Schema validation and a bounded
-  repair loop.
-- **Guardrails**, **facts & provenance**, **memory**, `context.Context`
-  propagation end-to-end.
+- **Sequential**, **Hierarchical** and **Staged** processes, plus **Async
+  waves** (independent tasks overlap; results fold in declaration order).
+- **ReAct** loop by default, opt-in provider-native tool calling (OpenAI,
+  Anthropic, Ollama, xAI, OrcaRouter); **MCP** servers as tools.
+- **Token usage** (new in v1.2.0): input, output, cache and reasoning
+  tokens per task, agent and crew, as reported by the provider, on every
+  call path including streaming.
+- Typed **`Flow[S]`** runner, **streaming**, lifecycle **events**, JSONL
+  **trace export**.
+- **Agentic loop** (opt-in Plan–Execute–Evaluate–Refine) with an
+  independent evaluator.
+- **Structured output** with JSON Schema validation and a bounded repair
+  loop; **guardrails**; **facts & provenance**; **memory** with a durable
+  JSONL store and optional embeddings.
+- Built-in tools (HTTP fetch, files, web search) with SSRF protection and a
+  file jail.
 - **Bilingual docs** (EN + pt-BR).
 
-It ships with a **mock LLM** so every example runs offline; CI runs with
-`-race`, ~94% coverage, and a hard 90% gate.
+It ships with a **mock LLM** so many examples run offline; CI runs `-race`
+on Go 1.26 and 1.27, with ~94% coverage and a hard 90% gate.
 
 Repo: https://github.com/rhgs/crewai-go
-v0.4.0 release notes: https://github.com/rhgs/crewai-go/releases/tag/v0.4.0
+v1.2.0 release notes: https://github.com/rhgs/crewai-go/releases/tag/v1.2.0
 
 Happy to answer technical questions about the port, the trade-offs vs.
 the Python original, or the multi-agent design.
@@ -47,12 +51,13 @@ the Python original, or the multi-agent design.
 ## Posting tips
 
 1. Submit to **Show HN** at https://news.ycombinator.com/show
-2. Title must match the **HN rules** for Show HN: must start with “Show HN:”
-   — change first line to: `Show HN: crewai-go – idiomatic Go port of CrewAI, zero dependencies`
+2. The title must start with "Show HN:" (already done above).
 3. Best posting hours: weekday 8–10am US Eastern, or Tuesday–Wednesday.
-4. Reply to **every comment** within the first 2 hours; that’s when HN
+4. Reply to **every comment** within the first 2 hours; that's when HN
    ranks a thread.
 5. No promotional wording; HN users punish it.
+6. If a Show HN for an earlier version was already posted, check the HN
+   guidelines on reposts before submitting again.
 
 ---
 

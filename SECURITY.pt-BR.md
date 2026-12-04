@@ -1,0 +1,59 @@
+# Política de segurança
+
+> **Languages:** [English](SECURITY.md) · **Português** (atual)
+
+## Versões suportadas
+
+Correções de segurança entram na linha atual **v1.x**. A última linha de
+patches **v0.9.x** continua suportada por um tempo depois da `v1.0.0`, para
+que quem usa a 0.9 consiga migrar. As linhas 0.x mais antigas estão fora de
+suporte.
+
+| Versão  | Suportada          |
+|---------|--------------------|
+| v1.x    | ✅                 |
+| v0.9.x  | ✅ até **2026-12-21** (90 dias depois da v1.0.0) |
+| v0.8.x  | ❌                 |
+| < v0.8  | ❌                 |
+
+## Reportando uma vulnerabilidade
+
+Se você encontrar uma vulnerabilidade, **não abra uma issue pública**.
+
+Reporte de forma privada:
+
+1. Vá até a [aba Security](https://github.com/rhgs/crewai-go/security) e clique em **"Report a vulnerability"**, ou
+2. Mande um e-mail direto para o mantenedor.
+
+Inclua:
+
+- Descrição da vulnerabilidade e do impacto
+- Passos para reproduzir
+- Versões / commits afetados
+- Sugestão de correção (se houver)
+
+Confirmamos o recebimento em até **72 horas** e buscamos entregar correção ou mitigação em até **7 dias**, conforme a gravidade.
+
+## Escopo
+
+Esta política vale para o pacote núcleo `crewai-go` e seus provedores de LLM embutidos (`llm/openai`, `llm/anthropic`, `llm/ollama`, `llm/xai`, `llm/orcarouter`, `llm/mock`), as tools (`tools/`) e o client MCP (`mcp/`).
+
+Problemas nas APIs de LLM de terceiros (OpenAI, Anthropic, xAI, Ollama, OrcaRouter) ou em servidores MCP de terceiros devem ser reportados aos respectivos provedores.
+
+## Notas de hardening (operadores)
+
+- **Segredos em logs.** Logs de debug incluem a saída completa do LLM e as entradas das tools. Em produção use `LevelInfo`/`LevelError` (ou embrulhe com `crewai.RedactHandler`). Mensagens de erro dos provedores passam por `redactError` antes de serem logadas ou expostas via `Progress.Err`.
+- **SSRF.** O `WebSearchTool` filtra as URLs dos resultados (não-http(s), userinfo, loopback/privado/link-local/unspecified/multicast/CGNAT, DNS rebinding, fail-closed). Ele **não** busca essas URLs — só as apresenta. O `tools.HTTPFetch` **busca**: allowlist negada por padrão, só GET por padrão, no máximo 3 redirects revalidados a cada salto, corpo limitado a `MaxToolOutputBytes`. Hosts link-local / de metadata não podem entrar na allowlist. Nunca passe uma URL controlada pelo modelo com allowlist vazia.
+- **MCP.** Trate servidores MCP remotos como código confiável (veja o modelo de ameaças em `docs/pt-BR/mcp.md`). O client usa timeout HTTP de 30s por padrão (`DefaultHTTPTimeout`); mude com `WithHTTPTimeout`, `WithHTTPClient` ou `servers[].timeout` no JSON (`"0s"` desliga). Proteja arquivos JSON de configuração com bearer tokens (`0600`). Prefira `FilterTools` / anexar o mínimo de tools; `WithDescriptionLimit` é opcional para higiene das descriptions.
+- **Arquivos de saída.** `Task.OutputFile` é gravado com modo `0600`. Os paths são limpos; paths vazios são rejeitados. `Task.OutputDir` / `Crew.OutputDir` opcionais criam um jail para as gravações (ciente de symlinks via `EvalSymlinks`, fail closed com `ErrOutputPathRejected`). Ainda assim trate os paths como confiáveis pela app — nunca passe saída do modelo sem validar como `OutputFile`.
+- **Tools de arquivo.** `tools.FileRead` / `tools.FileWrite` reaproveitam o mesmo helper de jail (`internal/pathjail`). A escrita fica desligada até `WithAllowWrite`. Leituras binárias (NUL) são rejeitadas, a menos que haja `WithAllowBinary`. A raiz do jail é confiável pelo caller; nunca passe uma raiz controlada pelo modelo.
+- **Memory FileStore.** As raízes de `OpenFileStore(dir)` são **confiáveis pelo caller** — nunca passe paths controlados pelo modelo. A v1 tem um writer por raiz; a app é dona do `Close`. Arquivos `0600`, diretórios `0700`. Linhas JSONL corrompidas são puladas na abertura (`CorruptSkipped()`).
+- **Tools de memória.** `recall_memory` / `remember` são opt-in (`EnableMemoryTools` ou anexo explícito). `Memory=true` não as anexa. `remember` faz Put na hora (visível para irmãos em paralelo) — não use como canal de merge entre irmãos. A entrada é limitada a `MaxToolArgsBytes`; a saída do recall a `MaxToolOutputBytes`; o Put do store continua aplicando `MaxMemoryEntryBytes`. Erros de store/embed na observação passam por `redactError`. `Crew.Embed` é serializado (`embedMu`), então AutoEmbed (G8) e as tools nunca rodam o embedder em paralelo. O `Content` recuperado fica visível para o modelo — trate o store como vizinho do prompt. Nenhuma das duas tools é FactSource.
+- **Eventos de ciclo de vida.** `Crew.WithEvents` / `CrewEvent` são **só metadados** por padrão (sem corpos de prompt, args de tools nem texto de stream). Strings de erro são redigidas. Mesmas regras de concorrência do Progress.
+- **`$ref` de JSON Schema.** Só refs de fragmento local (`#/...`) são resolvidas — nunca buscas HTTP/arquivo (SSRF).
+- **Crews declarativas.** `LoadCrew` / `LoadCrewFile` aceitam só o subconjunto JSON (sem parser YAML, sem interpolação de env). Entrada limitada a 1 MiB. `llm`/`tools`/`guardrail` são referências por string a mapas do caller — nomes desconhecidos falham fechado. O arquivo nunca executa código.
+- **Exportação de traces.** O `TraceRecorder` é só metadados por padrão (sem prompt/saída/args de tools). `WithTraceBodies(true)` é opt-in e redige as strings de prompt/saída/claim de fact/arg de tool/saída de tool via `redactString` (`payload_hash` é um hash e fica como está). `Save` grava JSONL com modo `0600` num path confiável pelo caller.
+- **Sinks de stream.** `Crew.WithStream` / `StreamFunc` recebem deltas de **texto cru do modelo** (e erros terminais redigidos). Diferente do `Progress`, o conteúdo do stream é de propósito a própria resposta — filtre/redija na app antes de expor a clientes multi-tenant não confiáveis. O `RedactHandler` não embrulha a StreamFunc. Os leitores de stream dos provedores limitam os **bytes crus do corpo HTTP** a `MaxProviderResponseBytes` (igual ao modo sem stream).
+- **Kickoff single-flight.** `Kickoff` concorrente no mesmo `*Crew` devolve `ErrCrewRunning` (falha rápido; não enfileira). `Flow.Run` concorrente devolve `ErrFlowRunning`.
+- **Flows.** Os eventos de `Flow[S]` são só metadados. A biblioteca não trava o estado `S` do usuário — passos em paralelo compartilham `*S` e a app cuida da sincronização. O cancelamento é checado na próxima barreira (passos em andamento não são mortos à força).
+- **Tool calling nativo.** Tamanho/profundidade dos argumentos e tamanho da saída das tools são limitados (`MaxToolArgsBytes`, `MaxToolArgsDepth`, `MaxToolOutputBytes`). Corpos de resposta dos provedores são limitados a `MaxProviderResponseBytes` (10 MiB).

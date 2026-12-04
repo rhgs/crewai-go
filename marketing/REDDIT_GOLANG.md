@@ -1,44 +1,56 @@
-# r/golang draft — “Show & Tell”
+# r/golang draft — "Show & Tell"
 
 **Title:**
-crewai-go v0.4.0: idiomatic Go port of CrewAI — zero deps, stdlib only
+crewai-go v1.2.0: idiomatic Go port of CrewAI — zero deps, stdlib only, now with token usage
 
 **Body:**
 
 Hi r/golang,
 
-I just released **v0.4.0** of `crewai-go`, an idiomatic Go port of
+I just released **v1.2.0** of `crewai-go`, an idiomatic Go port of
 [CrewAI](https://github.com/crewAIInc/crewAI). It's a multi-agent
 orchestration framework where you assemble teams of agents that
 collaborate via LLMs to complete complex tasks.
 
 What makes it interesting for the Go community:
 
-- **Zero external dependencies** — pure stdlib. No `go.sum` is required
-  for the core package (you can audit the entire codebase with grep).
-- **Single binary** deployment, millisecond cold start.
-- **Concurrent by design** — the new `Staged` process runs tasks within
-  a stage in parallel goroutines, with proper cancellation and first-error
-  tracking.
-- **`context.Context`** is propagated through every LLM and tool call.
-- **`-race`** tested, **~94% coverage**, hard **90% gate** in CI.
-- **Cross-compile** to any GOOS/GOARCH with one command.
+- **Zero external dependencies** — pure stdlib; `go.mod` has no `require`
+  lines, so you can audit the whole thing with grep.
+- **Stable v1 API** (semver since v1.0.0); Go 1.26+.
+- **Concurrent by design** — Staged process and Async waves run tasks in
+  goroutines with a barrier and a declaration-order merge, so results never
+  depend on completion order.
+- **`context.Context`** end to end: cancellation, agent role, events,
+  streaming and token usage all ride on the ctx.
+- **`-race`** tested on Go 1.26 and 1.27, **~94% coverage**, hard **90%
+  gate** in CI.
 
-What it ships with:
+New in v1.2.0 — token usage:
 
-- Processes: Sequential, Hierarchical, Staged (new in v0.4.0).
-- ReAct loop + provider-native tool calling (OpenAI, Anthropic, Ollama)
-  with automatic fallback.
+```go
+out, _ := crew.Kickoff(ctx, nil)
+fmt.Println(out.Usage.TotalTokens())                       // whole crew
+fmt.Println(out.UsageByAgent["Researcher"].CacheReadTokens) // per agent
+```
+
+Providers report what they billed with one call, so a custom `LLM` only
+needs `crewai.ReportUsage(ctx, u)` — no interface change.
+
+What else ships:
+
+- Processes: Sequential (`DAG` alias), Hierarchical, Staged; Async waves.
+- ReAct loop by default, opt-in native tool calling (OpenAI, Anthropic,
+  Ollama, xAI, OrcaRouter); MCP servers as tools.
+- Typed `Flow[S]`, streaming, lifecycle events, JSONL trace export.
 - Agentic loop (opt-in Plan–Execute–Evaluate–Refine).
-- Web search: 7 providers with SSRF + DNS rebinding protection.
-- Structured output with JSON Schema + repair loop.
-- Guardrails, facts & provenance, memory.
-- 13 working examples, including one that runs **fully offline** with a
-  mock LLM.
+- Structured output with JSON Schema + repair loop, guardrails, facts &
+  provenance, memory (durable JSONL store, optional embeddings).
+- Built-in HTTP/file/web-search tools with SSRF protection and a file jail.
+- 29 examples, many running **fully offline** with a mock LLM.
 - Bilingual docs (EN + pt-BR).
 
 Repo: https://github.com/rhgs/crewai-go
-Release notes: https://github.com/rhgs/crewai-go/releases/tag/v0.4.0
+Release notes: https://github.com/rhgs/crewai-go/releases/tag/v1.2.0
 
 Quick start:
 
@@ -51,9 +63,8 @@ out, _ := crew.Kickoff(ctx, nil)
 fmt.Println(out.Final)
 ```
 
-If you have any feedback, questions, or want to compare it with the
-Python original, I'd love to discuss. PRs welcome — CONTRIBUTING is
-bilingual too.
+Feedback, questions or comparisons with the Python original are welcome.
+PRs welcome — CONTRIBUTING is bilingual too.
 
 ---
 

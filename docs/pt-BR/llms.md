@@ -283,7 +283,16 @@ decisão — apenas a API do provedor é chamada.
 | xAI       | `llm/xai`         | Delega para o cliente OpenAI compatível                 |
 | OrcaRouter | `llm/orcarouter` | Delega para o cliente OpenAI compatível                 |
 
-> O Mock (`llm/mock`) também implementa `WebSearcher` para testes.
+> O Mock (`llm/mock`) também implementa `WebSearcher` para testes:
+>
+> ```go
+> llm := &mock.LLM{
+> 	WebSearchResults: []crewai.SearchHit{
+> 		{Title: "Go", URL: "https://go.dev", Content: "Go é uma linguagem compilada."},
+> 	},
+> }
+> hits, err := crewai.SearchWeb(ctx, llm, "Go", 5)
+> ```
 
 ### Ollama — busca pura via `POST /api/web_search`
 

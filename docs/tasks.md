@@ -161,20 +161,10 @@ task.Structured = structured
 
 ### Supported schema keywords
 
-The built-in validator is a **stdlib-only subset** of JSON Schema:
-
-| Keyword | Notes |
-|---|---|
-| `type`, `properties`, `required`, `enum`, `items` | Core (unchanged) |
-| `additionalProperties` | `false` rejects unknown keys; object schema validates extras |
-| `minLength`, `maxLength` | String length in **bytes** (`len(s)`), not runes |
-| `minimum`, `maximum` | Numbers as `float64` |
-| `exclusiveMinimum`, `exclusiveMaximum` | Bool (draft-04) or numeric (draft-06+) |
-| `minItems`, `maxItems` | Arrays |
-| `pattern` | Go `regexp`; pattern length capped at `MaxSchemaPatternLen` (512) |
-| `oneOf`, `anyOf`, `allOf` | Composition |
-
-**Not supported in the table above (pre-v0.8 list):** see the **JSON Schema keywords** subsection below for the current allowlist. Still rejected under `WithStrictSchema`: `unevaluated*`, remote `$ref`, `dependent*`, and most remaining draft 2020-12 keywords.
+The built-in validator is a **stdlib-only subset** of JSON Schema. The full,
+current list is in [JSON Schema keywords](#json-schema-keywords-stdlib-validator)
+below; `WithStrictSchema` still rejects `unevaluated*`, remote `$ref` and
+`dependent*`.
 
 ### Errors
 

@@ -48,7 +48,7 @@ write    = Task(description="Write a 1-paragraph summary from the research",
 
 crew = Crew(agents=[researcher, writer], tasks=[research, write],
             process=Process.sequential)
-print(crew.kickoff().final)
+print(crew.kickoff().raw)
 ```
 
 ### Go (crewai-go)
@@ -99,20 +99,44 @@ func main() {
 
 ### Same surface, different runtime
 
-- Same concepts: `Agent`, `Task`, `Crew`, `Process`.
-- Sequential, Hierarchical and **Staged** processes (stages run in
-  sequence; tasks within a stage run concurrently).
+- Same concepts: `Agent`, `Task`, `Crew`, `Process`, plus a typed `Flow[S]`.
+- Sequential, Hierarchical and **Staged** processes, and **Async waves**
+  (independent tasks overlap; results merge in declaration order).
+- ReAct by default, opt-in provider-native tool calling (OpenAI, Anthropic,
+  Ollama, xAI, OrcaRouter), and **MCP** servers exposed as tools.
 - **Agentic loop** (opt-in Plan–Execute–Evaluate–Refine) with an
   independent evaluator and bounded refinements.
-- Web search, structured output with JSON Schema repair loop, guardrails,
-  facts & provenance — all of it built on stdlib only.
+- Streaming, lifecycle events, JSONL trace export, memory with a durable
+  store, web search, structured output with a JSON Schema repair loop,
+  guardrails, facts & provenance — all of it built on stdlib only.
+
+### Knowing what it costs (new in v1.2.0)
+
+Every result carries the tokens the provider billed, so you can budget per
+crew, task or agent:
+
+```go
+out, _ := crew.Kickoff(ctx, nil)
+fmt.Printf("crew: %d tokens in %d requests\n",
+    out.Usage.TotalTokens(), out.Usage.Requests)
+for role, u := range out.UsageByAgent {
+    fmt.Printf("%s: in=%d out=%d cached=%d\n",
+        role, u.InputTokens, u.OutputTokens, u.CacheReadTokens)
+}
+```
+
+It covers every call path — ReAct, native tools, structured-output
+repairs, the manager, delegation and streaming. A custom `LLM` reports
+with one call, `crewai.ReportUsage(ctx, u)`; no interface changes.
 
 ### Why port it?
 
 - **Single binary** (`GOOS=linux GOARCH=arm64 go build` from your laptop).
-- **Millisecond** cold start, **~10–20 MB** memory footprint.
-- **Thread-safe** end-to-end; CI runs `go test -race`.
+- **Millisecond** cold start and a small footprint: the offline
+  `examples/usage` binary is ~5 MB and peaks at ~7 MB RSS.
+- **Thread-safe** end-to-end; CI runs `go test -race` on Go 1.26 and 1.27.
 - **~94% test coverage**, hard 90% gate.
+- **Stable v1 API** since v1.0.0 (semver).
 
 ### Try it
 
@@ -123,14 +147,15 @@ export OPENAI_API_KEY=sk-...
 go run ./examples/sequential
 ```
 
-There’s also `examples/agentic_loop` which runs **fully offline** with a
-mock LLM — no API key needed.
+There are 29 examples; `examples/usage`, `examples/streaming` and
+`examples/agentic_loop` run **fully offline** with a mock LLM — no API key
+needed.
 
 If you’re a Go developer working on LLM orchestration, give it a star,
 file an issue, or open a PR. The CONTRIBUTING guide is bilingual
 (English + Brazilian Portuguese) and the PR checklist is short.
 
 Repo: https://github.com/rhgs/crewai-go
-v0.4.0 release: https://github.com/rhgs/crewai-go/releases/tag/v0.4.0
+v1.2.0 release: https://github.com/rhgs/crewai-go/releases/tag/v1.2.0
 
 Happy hacking.

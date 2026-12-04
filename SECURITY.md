@@ -1,5 +1,7 @@
 # Security Policy
 
+> **Languages:** **English** (current) · [Português](SECURITY.pt-BR.md)
+
 ## Supported Versions
 
 Security fixes land on the current **v1.x** line. The last **v0.9.x** patch
@@ -9,7 +11,7 @@ upgrade. Older 0.x lines are out of support.
 | Version | Supported          |
 |---------|--------------------|
 | v1.x    | ✅                 |
-| v0.9.x  | ✅ (until the first v1.1.0, or 90 days after v1.0.0 — whichever is later) |
+| v0.9.x  | ✅ until **2026-12-21** (90 days after v1.0.0) |
 | v0.8.x  | ❌                 |
 | < v0.8  | ❌                 |
 
@@ -33,9 +35,9 @@ We will acknowledge receipt within **72 hours** and aim to provide a fix or miti
 
 ## Scope
 
-This policy applies to the `crewai-go` core package and its bundled LLM providers (`llm/openai`, `llm/anthropic`, `llm/ollama`, `llm/xai`), tools (`tools/`), and the MCP client (`mcp/`).
+This policy applies to the `crewai-go` core package and its bundled LLM providers (`llm/openai`, `llm/anthropic`, `llm/ollama`, `llm/xai`, `llm/orcarouter`, `llm/mock`), tools (`tools/`), and the MCP client (`mcp/`).
 
-Issues related to third-party LLM APIs (OpenAI, Anthropic, xAI, Ollama) or third-party MCP servers should be reported to their respective providers.
+Issues related to third-party LLM APIs (OpenAI, Anthropic, xAI, Ollama, OrcaRouter) or third-party MCP servers should be reported to their respective providers.
 
 ## Hardening notes (operators)
 

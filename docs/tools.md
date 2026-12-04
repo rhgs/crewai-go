@@ -107,6 +107,30 @@ To a specific task (overrides the agent's tools for that task only):
 task.Tools = []crewai.Tool{weather}
 ```
 
+## Native tool calling
+
+By default agents use the text-based ReAct protocol below. Set
+`Agent.ToolMode = crewai.ToolModeNative` to use the provider's own function
+calling instead. Supported by `llm/openai`, `llm/anthropic`, `llm/ollama`,
+`llm/xai`, `llm/orcarouter` and `llm/mock` (scripted tool calls for tests).
+
+- Tools are sent as `ToolSpec`s; a tool that implements `SchemaProvider`
+  sends its own JSON Schema; the others get an empty object schema.
+- Arguments are checked before the call (`MaxToolArgsBytes`,
+  `MaxToolArgsDepth`, valid JSON); output is truncated to
+  `MaxToolOutputBytes`.
+- Every call is recorded in `TaskOutput.ToolTraces` (`Tool`, `Args`,
+  `Output`, `Failed`, `Duration`).
+- There is **no automatic fallback**: when the LLM does not implement
+  `ToolCallingLLM`, the task fails with `crewai.ErrNativeToolsUnsupported`.
+
+```go
+agent.ToolMode = crewai.ToolModeNative
+agent.WithTools(tools.Calculator())
+```
+
+See [`examples/native_tools`](../examples/native_tools/) (offline).
+
 ## The ReAct protocol
 
 When an agent has tools, it follows a **Reasoning + Action** cycle. The model
@@ -235,11 +259,15 @@ agent.WithTools(tool)
 | **Wikipedia** (default) | `NewWikipediaSearch()` | Free, none | Searches Wikipedia articles only. `NewWikipediaSearchWithLanguage("pt")` to set language. |
 | **LangSearch** | `NewLangSearch(apiKey)` | Free tier | 100% free. General web search. |
 | **Serpstack** | `NewSerpstack(apiKey)` | Free 1000/month | Google SERP results. |
-| **DuckDuckGo** | `NewDuckDuckGoSearch()` | Free, none | Optional provider. May be rate-limited or blocked by DuckDuckGo. |
+| **DuckDuckGo** | `NewDuckDuckGoSearch()` | Free, none | ⚠️ Deprecated: often blocked (captcha). Prefer Wikipedia or Brave. |
 | **Google** | `NewGoogleSearch(apiKey, cxID)` | Required | Google Custom Search. Needs API key + CX ID. |
 | **Brave** | `NewBraveSearch(apiKey)` | Required | Brave Search API. |
 
 ### Provider examples
+
+Constructors that take a key read the matching environment variable when
+the key is `""` (`LANGSEARCH_API_KEY`, `SERPSTACK_API_KEY`, `GOOGLE_API_KEY`
++ `GOOGLE_CSE_ID`, `BRAVE_API_KEY`).
 
 **Wikipedia** (default, free):
 
@@ -261,9 +289,11 @@ tool := tools.NewWebSearch(tools.NewLangSearch(os.Getenv("LANGSEARCH_API_KEY")))
 tool := tools.NewWebSearch(tools.NewSerpstack(os.Getenv("SERPSTACK_API_KEY")))
 ```
 
-**DuckDuckGo** (optional, no API key):
+**DuckDuckGo** (deprecated, no API key):
 
 ```go
+// Deprecated: DuckDuckGo blocks automated access.
+// Prefer WikipediaSearch (free) or BraveSearch.
 tool := tools.NewWebSearch(tools.NewDuckDuckGoSearch())
 ```
 

@@ -3,22 +3,22 @@
 > **Languages:** [English](CONTRIBUTING.md) · **Português** (atual)
 
 Obrigado pelo interesse em contribuir. Este projeto busca permanecer pequeno,
-auditavel e sem dependencias externas, sem deixar de ser util para cargas
+auditável e sem dependências externas, sem deixar de ser útil para cargas
 multi-agente reais.
 
-## Codigo de Conduta
+## Código de Conduta
 
-Ao participar, voce concorda em seguir o nosso
-[Codigo de Conduta](CODE_OF_CONDUCT.pt-BR.md) ([EN](CODE_OF_CONDUCT.md)).
+Ao participar, você concorda em seguir o nosso
+[Código de Conduta](CODE_OF_CONDUCT.pt-BR.md) ([EN](CODE_OF_CONDUCT.md)).
 
 ## Formas de contribuir
 
 - Reportar bugs e pedir features via [GitHub Issues](https://github.com/rhgs/crewai-go/issues)
-- Melhorar a documentacao (espelhos em ingles e portugues)
+- Melhorar a documentação (espelhos em inglês e português)
 - Adicionar exemplos, testes ou features pequenas e focadas
 - Revisar pull requests
 
-Abra uma issue antes de mudancas grandes de design para alinharmos o escopo.
+Abra uma issue antes de mudanças grandes de design para alinharmos o escopo.
 
 ## Ambiente de desenvolvimento
 
@@ -33,33 +33,33 @@ cd crewai-go
 go test ./...
 ```
 
-Nao ha dependencias externas de modulo (`go.mod` e apenas stdlib).
+Não há dependências externas de módulo (`go.mod` é apenas stdlib).
 
-## Convencoes do projeto
+## Convenções do projeto
 
 | Regra | Detalhe |
 |------|---------|
-| Zero dependencias externas | Nao adicione entradas ao `go.mod` sem discussao e justificativa. |
-| Ingles no codigo | Godoc, identificadores, mensagens de erro e prompts em ingles (sem acentos). |
-| Docs bilingues | Docs de usuario (`README`, `docs/`, planos, changelogs) mantem espelhos EN + PT-BR. |
+| Zero dependências externas | Não adicione entradas ao `go.mod` sem discussão e justificativa. |
+| Inglês no código | Godoc, identificadores, mensagens de erro e prompts em inglês (sem acentos). |
+| Docs bilíngues | Docs de usuário (`README`, `docs/`, planos, changelogs) mantêm espelhos EN + PT-BR. |
 | Sentinel errors | Prefira `var Err… = errors.New(...)` no pacote e `errors.Is`. |
-| Context em I/O | Propague `context.Context` em toda chamada LLM, tool e rede. |
-| Opcoes funcionais | Prefira opcoes `WithX(...)` para configuracao opcional. |
-| Testes hermeticos | Use `llm/mock` e fakes locais; sem rede real em testes unitarios. |
-| Seguranca de race | Provedores e tipos compartilhados devem ser seguros para uso concorrente; o CI roda `-race`. |
+| Context em I/O | Propague `context.Context` em toda chamada de LLM, tool e rede. |
+| Opções funcionais | Prefira opções `WithX(...)` para configuração opcional. |
+| Testes herméticos | Use `llm/mock` e fakes locais; sem rede real em testes unitários. |
+| Segurança de race | Provedores e tipos compartilhados devem ser seguros para uso concorrente; o CI roda `-race`. |
 
 ## Fluxo de trabalho
 
-1. Faca um fork do repositorio (ou crie uma branch se tiver acesso de escrita).
+1. Faça um fork do repositório (ou crie uma branch se tiver acesso de escrita).
 2. Crie uma branch focada: `feat/…`, `fix/…`, `docs/…`.
-3. Faca commits pequenos e faceis de revisar.
-4. Mantenha o comportamento padrao backward compatible. **v1.x e aditiva** —
-   nao renomeie/remova identificadores exportados, nao mude assinaturas,
+3. Faça commits pequenos e fáceis de revisar.
+4. Mantenha o comportamento padrão backward compatible. **v1.x é aditiva** —
+   não renomeie/remova identificadores exportados, não mude assinaturas,
    defaults documentados nem a identidade de sentinel errors (`errors.Is`)
-   sem um path de modulo `v2` intencional. Bug fixes que restauram o contrato
-   documentado sao permitidos. Veja a secao
+   sem um path de módulo `v2` intencional. Bug fixes que restauram o contrato
+   documentado são permitidos. Veja a seção
    [Compatibilidade](README.pt-BR.md#compatibilidade) do README.
-5. Atualize docs e CHANGELOG quando o comportamento visivel ao usuario mudar.
+5. Atualize docs e CHANGELOG quando o comportamento visível ao usuário mudar.
 6. Abra um pull request contra `main` e preencha o template do PR.
 
 ### Checagens locais (devem passar)
@@ -72,11 +72,11 @@ go test -race ./...
 go test -cover ./...
 ```
 
-O CI roda os mesmos portoes em todo pull request.
+O CI roda os mesmos portões em todo pull request.
 
-O hook de pre-commit versionado tambem roda `gofmt` nos arquivos Go
+O hook de pre-commit versionado também roda `gofmt` nos arquivos Go
 staged e `govulncheck ./...` (toolchain Go 1.26.x fixado, para CVEs da
-stdlib ja corrigidas nao falharem o commit). Instale uma vez por clone:
+stdlib já corrigidas não falharem o commit). Instale uma vez por clone:
 
 ```bash
 ln -sf ../../scripts/pre-commit .git/hooks/pre-commit
@@ -85,25 +85,25 @@ ln -sf ../../scripts/pre-commit .git/hooks/pre-commit
 ### Cobertura
 
 O CI mede cobertura de statements apenas nos pacotes de biblioteca
-(`go list ./...` excluindo `/examples`). O portao do projeto e **≥ 90%** no
-total. Codigo novo deve vir com testes. Prefira testes table-driven e o mock
+(`go list ./...` excluindo `/examples`). O portão do projeto é **≥ 90%** no
+total. Código novo deve vir com testes. Prefira testes table-driven e o mock
 LLM para fluxos multi-fase de agentes.
 
 ## Checklist do pull request
 
 - [ ] `gofmt`, `go vet`, `go build` e `go test -race` limpos
 - [ ] Testes cobrem o novo comportamento (incluindo caminhos de falha)
-- [ ] Docs atualizados (EN + PT-BR quando aplicavel)
-- [ ] Entrada no CHANGELOG na secao unreleased / proxima versao quando relevante
-- [ ] v1.x aditiva: sem exports renomeados/removidos, mudanca de assinatura, troca de default documentado ou identidade de sentinel (ver Compatibilidade no README)
+- [ ] Docs atualizados (EN + PT-BR quando aplicável)
+- [ ] Entrada no CHANGELOG na seção unreleased / próxima versão quando relevante
+- [ ] v1.x aditiva: sem exports renomeados/removidos, mudança de assinatura, troca de default documentado ou identidade de sentinel (ver Compatibilidade no README)
 - [ ] Sem segredos, API keys ou credenciais no diff
-- [ ] A descricao do PR explica o *porquê*, nao so o *o que*
+- [ ] A descrição do PR explica o *porquê*, não só o *o quê*
 
-## Reportar problemas de seguranca
+## Reportar problemas de segurança
 
-**Nao** abra uma issue publica para vulnerabilidades. Siga o [SECURITY.md](SECURITY.md).
+**Não** abra uma issue pública para vulnerabilidades. Siga o [SECURITY.pt-BR.md](SECURITY.pt-BR.md).
 
-## Licenca
+## Licença
 
-Ao contribuir, voce concorda que suas contribuicoes serao licenciadas sob a
-[Licenca MIT](LICENSE) que cobre este projeto.
+Ao contribuir, você concorda que suas contribuições serão licenciadas sob a
+[Licença MIT](LICENSE) que cobre este projeto.
