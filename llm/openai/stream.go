@@ -80,8 +80,10 @@ func (c *Client) runStream(ctx context.Context, messages []crewai.Message, ch ch
 	}
 	req.Header.Set("Content-Type", "application/json")
 	req.Header.Set("Authorization", "Bearer "+token)
-	req.Header.Set("Accept", "text/event-stream")
 	c.applyHeaders(req)
+	// Set after the static headers: SSE needs this Accept, so a WithHeader
+	// "Accept" must not replace it.
+	req.Header.Set("Accept", "text/event-stream")
 
 	resp, err := c.httpClient.Do(req)
 	if err != nil {

@@ -60,25 +60,28 @@ func WithTokenSource(ts TokenSource) Option { return func(c *Client) { c.tokenSo
 
 // WithHeader sets a static HTTP header sent with every request. Gateway
 // specific headers (e.g. OrcaRouter's X-OrcaRouter-Session-Id) go here.
-// Authorization and Content-Type cannot be overridden.
+// Authorization and Content-Type cannot be overridden. Keys are stored in
+// canonical form (http.CanonicalHeaderKey), so "x-foo" and "X-Foo" are the
+// same header and the later call wins deterministically.
 func WithHeader(key, value string) Option {
 	return func(c *Client) {
 		if c.headers == nil {
 			c.headers = make(map[string]string, 1)
 		}
-		c.headers[key] = value
+		c.headers[http.CanonicalHeaderKey(key)] = value
 	}
 }
 
 // WithHeaders merges static HTTP headers sent with every request. It can be
-// combined with WithHeader; later calls win for duplicate keys.
+// combined with WithHeader; later calls win for duplicate keys, compared
+// case-insensitively (keys are canonicalized as in WithHeader).
 func WithHeaders(headers map[string]string) Option {
 	return func(c *Client) {
 		if c.headers == nil {
 			c.headers = make(map[string]string, len(headers))
 		}
 		for k, v := range headers {
-			c.headers[k] = v
+			c.headers[http.CanonicalHeaderKey(k)] = v
 		}
 	}
 }
@@ -152,7 +155,8 @@ func (c *Client) authToken(ctx context.Context) (string, error) {
 
 // applyHeaders copies the client's static headers onto req. Content-Type and
 // Authorization are owned by the client (protocol and credentials) and cannot
-// be overridden.
+// be overridden. Callers that need other protocol headers (e.g. the SSE
+// Accept in CallStream) set them after applyHeaders so they win.
 func (c *Client) applyHeaders(req *http.Request) {
 	for k, v := range c.headers {
 		if strings.EqualFold(k, "Content-Type") || strings.EqualFold(k, "Authorization") {
@@ -181,8 +185,12 @@ func (c *Client) encodeRequest(payload any) ([]byte, error) {
 	if err != nil {
 		return nil, err
 	}
+	// UseNumber keeps numbers as json.Number so the re-encode is lossless
+	// (no float64 rounding of large integers in tool schemas or extras).
 	var body map[string]any
-	if err := json.Unmarshal(buf, &body); err != nil {
+	dec := json.NewDecoder(bytes.NewReader(buf))
+	dec.UseNumber()
+	if err := dec.Decode(&body); err != nil {
 		return nil, err
 	}
 	for k, v := range c.extraBody {

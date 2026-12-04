@@ -73,14 +73,16 @@ func WithHTTPClient(h *http.Client) Option {
 	return func(c *config) { c.extra = append(c.extra, openai.WithHTTPClient(h)) }
 }
 
-// WithHeaders merges static HTTP headers sent with every request.
+// WithHeaders merges static HTTP headers sent with every request. Keys are
+// canonicalized (http.CanonicalHeaderKey), so WithSessionID always wins over
+// any casing of X-OrcaRouter-Session-Id passed here.
 func WithHeaders(headers map[string]string) Option {
 	return func(c *config) {
 		if c.headers == nil {
 			c.headers = make(map[string]string, len(headers))
 		}
 		for k, v := range headers {
-			c.headers[k] = v
+			c.headers[http.CanonicalHeaderKey(k)] = v
 		}
 	}
 }
@@ -119,7 +121,9 @@ func build(model string, cfg *config) *Client {
 		headers[k] = v
 	}
 	if cfg.sessionID != "" {
-		headers[sessionHeader] = cfg.sessionID
+		// Canonical key: must collide with any casing from WithHeaders so the
+		// session ID wins deterministically.
+		headers[http.CanonicalHeaderKey(sessionHeader)] = cfg.sessionID
 	}
 
 	oopts := []openai.Option{

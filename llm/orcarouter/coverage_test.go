@@ -42,6 +42,26 @@ func TestSessionIDOverridesHeader(t *testing.T) {
 	}
 }
 
+// Any casing of the session header passed via WithHeaders loses to
+// WithSessionID, on every run (no map-order dependence).
+func TestSessionIDOverridesHeaderAnyCase(t *testing.T) {
+	for i := 0; i < 50; i++ {
+		srv, rec := recordServer(t, http.StatusOK, `{"choices":[{"message":{"content":"ok"}}]}`)
+		llm := orcarouter.New("orcarouter/auto",
+			orcarouter.WithAPIKey("k"),
+			orcarouter.WithBaseURL(srv.URL),
+			orcarouter.WithHeaders(map[string]string{"x-orcarouter-session-id": "old"}),
+			orcarouter.WithSessionID("new"),
+		)
+		if _, err := llm.Call(context.Background(), []crewai.Message{crewai.UserMessage("hi")}); err != nil {
+			t.Fatalf("error: %v", err)
+		}
+		if got := rec.header.Values("X-OrcaRouter-Session-Id"); len(got) != 1 || got[0] != "new" {
+			t.Fatalf("run %d: session header = %q, want [new]", i, got)
+		}
+	}
+}
+
 func TestFallbackModelsFilterAndCap(t *testing.T) {
 	srv, rec := recordServer(t, http.StatusOK, `{"choices":[{"message":{"content":"ok"}}]}`)
 	llm := orcarouter.New("orcarouter/auto",

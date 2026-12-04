@@ -6,6 +6,7 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
 
 	"github.com/rhgs/crewai-go"
@@ -192,5 +193,80 @@ func TestWithHeaderWebSearch(t *testing.T) {
 	}
 	if len(hits) != 1 {
 		t.Fatalf("hits = %#v", hits)
+	}
+}
+
+// Keys differing only in case are one header; the later option wins, every run.
+func TestWithHeaderCaseInsensitiveLastWins(t *testing.T) {
+	for i := 0; i < 50; i++ {
+		srv := bodyServer(t, `{"choices":[{"message":{"content":"ok"}}]}`, func(r *http.Request, _ map[string]any) {
+			if got := r.Header.Values("X-Foo"); len(got) != 1 || got[0] != "2" {
+				t.Errorf("X-Foo = %q, want [2]", got)
+			}
+		})
+		llm := openai.New("gpt-4o-mini",
+			openai.WithAPIKey("k"),
+			openai.WithBaseURL(srv.URL),
+			openai.WithHeader("X-Foo", "1"),
+			openai.WithHeaders(map[string]string{"x-foo": "2"}),
+		)
+		if _, err := llm.Call(context.Background(), []crewai.Message{crewai.UserMessage("hi")}); err != nil {
+			t.Fatalf("error: %v", err)
+		}
+	}
+}
+
+// A static Accept must not break SSE streaming.
+func TestWithHeaderAcceptCannotOverrideStream(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if got := r.Header.Get("Accept"); got != "text/event-stream" {
+			t.Errorf("Accept = %q", got)
+		}
+		w.Header().Set("Content-Type", "text/event-stream")
+		_, _ = io.WriteString(w, "data: {\"choices\":[{\"delta\":{\"content\":\"ok\"}}]}\n\n")
+		_, _ = io.WriteString(w, "data: [DONE]\n\n")
+	}))
+	defer srv.Close()
+
+	llm := openai.New("gpt-4o-mini",
+		openai.WithAPIKey("k"),
+		openai.WithBaseURL(srv.URL),
+		openai.WithHeader("Accept", "application/json"),
+	)
+	if _, err := crewai.CollectStream(context.Background(), llm.CallStream(context.Background(), []crewai.Message{crewai.UserMessage("hi")})); err != nil {
+		t.Fatalf("error: %v", err)
+	}
+}
+
+// Merging extras re-encodes the typed payload; numbers in it (e.g. a tool
+// schema bound) must survive exactly, not be rounded through float64.
+func TestWithExtraBodyPreservesLargeIntegers(t *testing.T) {
+	var raw string
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		b, _ := io.ReadAll(r.Body)
+		raw = string(b)
+		w.Header().Set("Content-Type", "application/json")
+		_, _ = io.WriteString(w, `{"choices":[{"message":{"content":"ok"}}]}`)
+	}))
+	defer srv.Close()
+
+	llm := openai.New("gpt-4o-mini",
+		openai.WithAPIKey("k"),
+		openai.WithBaseURL(srv.URL),
+		openai.WithExtraBody(map[string]any{"custom": "x"}),
+	)
+	tools := []crewai.ToolSpec{{
+		Type: "function",
+		Function: crewai.ToolFunction{
+			Name:        "pick",
+			Description: "pick a number",
+			Parameters:  json.RawMessage(`{"type":"object","properties":{"n":{"type":"integer","maximum":9007199254740993}}}`),
+		},
+	}}
+	if _, err := llm.CallWithTools(context.Background(), []crewai.Message{crewai.UserMessage("hi")}, tools); err != nil {
+		t.Fatalf("error: %v", err)
+	}
+	if !strings.Contains(raw, `"maximum":9007199254740993`) {
+		t.Errorf("body = %s, want exact maximum 9007199254740993", raw)
 	}
 }
