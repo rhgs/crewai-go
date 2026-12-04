@@ -3,9 +3,14 @@
 # module. Install with:
 #   ln -sf ../../scripts/pre-commit .git/hooks/pre-commit
 #
-# govulncheck is run against a patched toolchain (go1.25.x) so known
-# stdlib CVEs already fixed upstream do not fail the commit. The
-# module itself currently reports no vulnerabilities.
+# govulncheck is run against a pinned, patched toolchain (VULN_TOOLCHAIN)
+# so known stdlib CVEs already fixed upstream do not fail the commit. The
+# module has no external dependencies, so every report is stdlib.
+#
+# The pin is explicit on purpose: with GOTOOLCHAIN=auto a newer local Go
+# (e.g. 1.27) would win, and govulncheck v1.10.0 cannot load the 1.27
+# stdlib. There is no silent fallback: if the pinned toolchain is not
+# installed and cannot be downloaded (offline), the hook fails.
 
 set -e
 
@@ -49,12 +54,18 @@ if ! command -v govulncheck >/dev/null 2>&1; then
     PATH="$(go env GOPATH)/bin:$PATH"
 fi
 
-# Prefer a toolchain that already contains the stdlib fixes. Falls
-# back to the local toolchain if 1.25.x is unavailable.
-if ! GOTOOLCHAIN=go1.25.13 govulncheck ./...; then
+VULN_TOOLCHAIN=go1.26.11
+
+if ! GOTOOLCHAIN=$VULN_TOOLCHAIN go version >/dev/null 2>&1; then
+    echo "Error: toolchain $VULN_TOOLCHAIN is not available (offline?)."
+    echo "Install it once with network access: GOTOOLCHAIN=$VULN_TOOLCHAIN go version"
+    exit 1
+fi
+
+if ! GOTOOLCHAIN=$VULN_TOOLCHAIN govulncheck ./...; then
     echo ""
     echo "govulncheck failed. Fix reported vulnerabilities before committing."
-    echo "To inspect locally: GOTOOLCHAIN=go1.25.13 govulncheck ./..."
+    echo "To inspect locally: GOTOOLCHAIN=$VULN_TOOLCHAIN govulncheck ./..."
     exit 1
 fi
 

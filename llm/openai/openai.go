@@ -11,6 +11,7 @@ import (
 	"io"
 	"net/http"
 	"os"
+	"strings"
 	"time"
 
 	"github.com/rhgs/crewai-go"
@@ -33,6 +34,8 @@ type Client struct {
 	baseURL     string
 	temperature float64
 	httpClient  *http.Client
+	headers     map[string]string
+	extraBody   map[string]any
 }
 
 // Option configures the Client.
@@ -54,6 +57,49 @@ func WithAPIKey(key string) Option { return func(c *Client) { c.apiKey = key } }
 // WithTokenSource uses a dynamic Bearer token (e.g. OAuth) instead of a static
 // API key. Useful for subscription/OAuth authentication.
 func WithTokenSource(ts TokenSource) Option { return func(c *Client) { c.tokenSource = ts } }
+
+// WithHeader sets a static HTTP header sent with every request. Gateway
+// specific headers (e.g. OrcaRouter's X-OrcaRouter-Session-Id) go here.
+// Authorization and Content-Type cannot be overridden. Keys are stored in
+// canonical form (http.CanonicalHeaderKey), so "x-foo" and "X-Foo" are the
+// same header and the later call wins deterministically.
+func WithHeader(key, value string) Option {
+	return func(c *Client) {
+		if c.headers == nil {
+			c.headers = make(map[string]string, 1)
+		}
+		c.headers[http.CanonicalHeaderKey(key)] = value
+	}
+}
+
+// WithHeaders merges static HTTP headers sent with every request. It can be
+// combined with WithHeader; later calls win for duplicate keys, compared
+// case-insensitively (keys are canonicalized as in WithHeader).
+func WithHeaders(headers map[string]string) Option {
+	return func(c *Client) {
+		if c.headers == nil {
+			c.headers = make(map[string]string, len(headers))
+		}
+		for k, v := range headers {
+			c.headers[http.CanonicalHeaderKey(k)] = v
+		}
+	}
+}
+
+// WithExtraBody merges gateway-specific fields into the JSON request body.
+// Core protocol keys (model, messages, temperature, tools, stream, and their
+// variants) are reserved and silently ignored in extras. Use it for
+// extensions such as OrcaRouter's nested "extra_body" fallback chain.
+func WithExtraBody(fields map[string]any) Option {
+	return func(c *Client) {
+		if c.extraBody == nil {
+			c.extraBody = make(map[string]any, len(fields))
+		}
+		for k, v := range fields {
+			c.extraBody[k] = v
+		}
+	}
+}
 
 // New creates a client for the given model. If no key is passed via WithAPIKey,
 // the OPENAI_API_KEY environment variable is used.
@@ -107,6 +153,55 @@ func (c *Client) authToken(ctx context.Context) (string, error) {
 	return c.apiKey, nil
 }
 
+// applyHeaders copies the client's static headers onto req. Content-Type and
+// Authorization are owned by the client (protocol and credentials) and cannot
+// be overridden. Callers that need other protocol headers (e.g. the SSE
+// Accept in CallStream) set them after applyHeaders so they win.
+func (c *Client) applyHeaders(req *http.Request) {
+	for k, v := range c.headers {
+		if strings.EqualFold(k, "Content-Type") || strings.EqualFold(k, "Authorization") {
+			continue
+		}
+		req.Header.Set(k, v)
+	}
+}
+
+// reservedBodyKeys lists protocol fields owned by the typed request structs.
+// They cannot be replaced through WithExtraBody.
+var reservedBodyKeys = map[string]struct{}{
+	"model": {}, "messages": {}, "temperature": {}, "tools": {},
+	"tool_choice": {}, "stream": {}, "stream_options": {},
+	"max_tokens": {}, "max_completion_tokens": {}, "response_format": {},
+	"web_search_options": {}, "system": {}, "input": {},
+}
+
+// encodeRequest marshals payload and merges the client's extra body fields.
+// It is a no-op fast path when no extras are configured.
+func (c *Client) encodeRequest(payload any) ([]byte, error) {
+	if len(c.extraBody) == 0 {
+		return json.Marshal(payload)
+	}
+	buf, err := json.Marshal(payload)
+	if err != nil {
+		return nil, err
+	}
+	// UseNumber keeps numbers as json.Number so the re-encode is lossless
+	// (no float64 rounding of large integers in tool schemas or extras).
+	var body map[string]any
+	dec := json.NewDecoder(bytes.NewReader(buf))
+	dec.UseNumber()
+	if err := dec.Decode(&body); err != nil {
+		return nil, err
+	}
+	for k, v := range c.extraBody {
+		if _, reserved := reservedBodyKeys[k]; reserved {
+			continue
+		}
+		body[k] = v
+	}
+	return json.Marshal(body)
+}
+
 // Call implements crewai.LLM.
 func (c *Client) Call(ctx context.Context, messages []crewai.Message) (string, error) {
 	token, err := c.authToken(ctx)
@@ -123,7 +218,7 @@ func (c *Client) Call(ctx context.Context, messages []crewai.Message) (string, e
 		reqBody.Messages[i] = chatMessage{Role: string(m.Role), Content: m.Content}
 	}
 
-	buf, err := json.Marshal(reqBody)
+	buf, err := c.encodeRequest(reqBody)
 	if err != nil {
 		return "", fmt.Errorf("openai: encoding request: %w", err)
 	}
@@ -134,6 +229,7 @@ func (c *Client) Call(ctx context.Context, messages []crewai.Message) (string, e
 	}
 	req.Header.Set("Content-Type", "application/json")
 	req.Header.Set("Authorization", "Bearer "+token)
+	c.applyHeaders(req)
 
 	resp, err := c.httpClient.Do(req)
 	if err != nil {
@@ -243,7 +339,7 @@ func (c *Client) CallWithTools(ctx context.Context, messages []crewai.Message, t
 		}
 	}
 
-	buf, err := json.Marshal(reqBody)
+	buf, err := c.encodeRequest(reqBody)
 	if err != nil {
 		return nil, fmt.Errorf("openai: encoding request: %w", err)
 	}
@@ -254,6 +350,7 @@ func (c *Client) CallWithTools(ctx context.Context, messages []crewai.Message, t
 	}
 	req.Header.Set("Content-Type", "application/json")
 	req.Header.Set("Authorization", "Bearer "+token)
+	c.applyHeaders(req)
 
 	resp, err := c.httpClient.Do(req)
 	if err != nil {
@@ -410,13 +507,17 @@ func (c *Client) WebSearch(ctx context.Context, query string, max int) ([]crewai
 		Temperature:      c.temperature,
 	}
 
-	buf, _ := json.Marshal(reqBody)
+	buf, err := c.encodeRequest(reqBody)
+	if err != nil {
+		return nil, fmt.Errorf("openai: encoding web search request: %w", err)
+	}
 	req, err := http.NewRequestWithContext(ctx, http.MethodPost, c.baseURL+"/chat/completions", bytes.NewReader(buf))
 	if err != nil {
 		return nil, fmt.Errorf("openai: creating web search request: %w", err)
 	}
 	req.Header.Set("Content-Type", "application/json")
 	req.Header.Set("Authorization", "Bearer "+token)
+	c.applyHeaders(req)
 
 	resp, err := c.httpClient.Do(req)
 	if err != nil {

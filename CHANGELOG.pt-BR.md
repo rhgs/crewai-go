@@ -5,6 +5,27 @@ segue o [Versionamento Semantico](https://semver.org/lang/pt-BR/).
 
 ## [Unreleased]
 
+### Adicionado
+
+- **Provedor OrcaRouter (`llm/orcarouter`)**: gateway compatível com OpenAI
+  (`https://api.orcarouter.ai/v1`) com roteamento `orcarouter/auto`, cadeias de
+  fallback (`WithFallbackModels`), afinidade de sessão (`WithSessionID`) e
+  `ORCAROUTER_API_KEY`. Reutiliza `llm/openai`, então tool calling, streaming e
+  busca web mantêm o mesmo comportamento de wire.
+- **Hooks de gateway no `llm/openai`**: `WithHeader`/`WithHeaders` (headers
+  estáticos) e `WithExtraBody` (campos específicos de gateway no corpo).
+  `Authorization` e `Content-Type` não podem ser sobrescritos; chaves de
+  protocolo nos extras são ignoradas. Exemplo: `examples/orcarouter`.
+
+### Alterado
+
+- **Toolchain**: o `go.mod` agora fixa `toolchain go1.26.11` (antes
+  `go1.24.9`); a diretiva de linguagem `go 1.24` não muda, então quem
+  consome o módulo não é afetado. O hook de pre-commit roda o
+  `govulncheck` na `go1.26.11` (antes a EOL `go1.25.13`) e falha com
+  mensagem clara quando esse toolchain não está disponível. O CI testa
+  `1.24.x` e `1.26.x` com `GOTOOLCHAIN=local`.
+
 ## [v1.0.0] — 2026-09-22
 
 ### Adicionado

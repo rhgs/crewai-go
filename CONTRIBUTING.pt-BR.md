@@ -75,7 +75,7 @@ go test -cover ./...
 O CI roda os mesmos portoes em todo pull request.
 
 O hook de pre-commit versionado tambem roda `gofmt` nos arquivos Go
-staged e `govulncheck ./...` (toolchain Go 1.25.x, para CVEs da
+staged e `govulncheck ./...` (toolchain Go 1.26.x fixado, para CVEs da
 stdlib ja corrigidas nao falharem o commit). Instale uma vez por clone:
 
 ```bash

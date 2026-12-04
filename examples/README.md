@@ -30,6 +30,7 @@ Each subfolder is a standalone executable program.
 | `facts`         | `Fact` provenance from deterministic tools         | ❌ No                   |
 | `guardrails`    | Post-output `Guardrail` blocking invalid results   | ❌ No                   |
 | `xai_oauth`     | Grok via API key or subscription OAuth             | ✅ xAI                  |
+| `orcarouter`    | OpenAI-compatible gateway (`orcarouter/auto`, session affinity) | ✅ OrcaRouter |
 | `logging`       | Custom `*slog.Logger` with `RedactHandler`           | ❌ No                   |
 | `delegation`    | Inter-agent `delegate_to_coworker` tool (opt-in)   | ✅ OpenAI / wiring only |
 | `mcp`           | MCP client wiring (`FilterTools`, description limit) | ❌ wiring / ✅ live MCP |
@@ -63,6 +64,10 @@ go run ./examples/rag_file     # RAG pattern FileStore (offline)
 go run ./examples/logging      # offline redaction demo
 go run ./examples/delegation   # wiring; live with OPENAI_API_KEY
 go run ./examples/mcp          # wiring; live with MCP_ENDPOINT
+
+# With OrcaRouter (OpenAI-compatible gateway):
+export ORCAROUTER_API_KEY=sk-orca-...
+go run ./examples/orcarouter   # ORCAROUTER_MODEL optional (default: orcarouter/auto)
 ```
 
 To use another provider (Anthropic, Ollama, Groq…), swap the LLM creation line.

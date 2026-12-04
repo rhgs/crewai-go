@@ -10,7 +10,7 @@
 //
 // An LLM is any type implementing the LLM interface; ready-made
 // implementations live in the llm/openai, llm/anthropic, llm/ollama,
-// llm/xai, and llm/mock subpackages.
+// llm/orcarouter, llm/xai, and llm/mock subpackages.
 //
 // # Native tool calling
 //
@@ -21,8 +21,8 @@
 // executes directly, without text parsing.
 //
 // Providers that support ToolCallingLLM: llm/ollama, llm/openai,
-// llm/anthropic, llm/xai. Providers that do not: llm/mock (uses a queued
-// response mechanism for tests).
+// llm/anthropic, llm/orcarouter, llm/xai. Providers that do not: llm/mock
+// (uses a queued response mechanism for tests).
 //
 // ToolTraces in TaskOutput record each native tool invocation (name, args,
 // output, duration, failed) for observability. Facts from FactSource tools
@@ -197,6 +197,8 @@
 //     searches and returns web_search_tool_result content blocks.
 //     Consumes tokens.
 //   - llm/xai     — delegates to the OpenAI-compatible client (same
+//     web_search_options wire format). Requires a search-capable model.
+//   - llm/orcarouter — delegates to the OpenAI-compatible client (same
 //     web_search_options wire format). Requires a search-capable model.
 //
 // If the LLM does not implement WebSearcher, SearchWeb returns

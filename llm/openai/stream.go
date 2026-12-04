@@ -67,7 +67,7 @@ func (c *Client) runStream(ctx context.Context, messages []crewai.Message, ch ch
 	for i, m := range messages {
 		reqBody.Messages[i] = chatMessage{Role: string(m.Role), Content: m.Content}
 	}
-	buf, err := json.Marshal(reqBody)
+	buf, err := c.encodeRequest(reqBody)
 	if err != nil {
 		sendErr(fmt.Errorf("openai: encoding request: %w", err))
 		return
@@ -80,6 +80,9 @@ func (c *Client) runStream(ctx context.Context, messages []crewai.Message, ch ch
 	}
 	req.Header.Set("Content-Type", "application/json")
 	req.Header.Set("Authorization", "Bearer "+token)
+	c.applyHeaders(req)
+	// Set after the static headers: SSE needs this Accept, so a WithHeader
+	// "Accept" must not replace it.
 	req.Header.Set("Accept", "text/event-stream")
 
 	resp, err := c.httpClient.Do(req)

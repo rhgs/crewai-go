@@ -75,7 +75,7 @@ go test -cover ./...
 CI runs the same gates on every pull request.
 
 The versioned pre-commit hook also runs `gofmt` on staged Go files and
-`govulncheck ./...` (Go 1.25.x toolchain, so known stdlib CVEs already
+`govulncheck ./...` (pinned Go 1.26.x toolchain, so known stdlib CVEs already
 fixed upstream do not fail the commit). Install once per clone:
 
 ```bash
