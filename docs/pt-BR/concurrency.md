@@ -112,6 +112,9 @@ determinístico.
   Eventos só metadados; Progress nunca carrega corpos.
 - **`Progress` + `Events`**: dual-emit para lifecycle no formato Progress;
   evite tratar duas vezes se combinar `ProgressAsEvents` **e** `WithEvents`.
+- **Uso de tokens**: `ReportUsage` e `UsageCollector` são concurrency-safe.
+  Waves Async e stages paralelos reportam nos mesmos coletores de tarefa e de
+  crew; os totais são somas, então não dependem da ordem de conclusão.
 
 ## Kickoff single-flight
 

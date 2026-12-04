@@ -7,9 +7,11 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [v1.2.0] — 2026-12-04
+
 ### Added
 
-- **Token usage accounting (core)** — `Plan/PLAN.usage.md`, PR 1 of 4:
+- **Token usage accounting** (`Plan/PLAN.usage.md`):
   `Usage`, `UsageCollector`, `ContextWithUsage` and `ReportUsage`. LLMs report
   what the provider billed on the `ctx` they receive; the core attaches
   collectors per call, task, agent and crew. New fields: `CrewOutput.Usage`,
@@ -19,12 +21,12 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   agentic-loop evaluator, hierarchical manager, delegated coworkers, crew
   guardrails), including calls that later failed. `llm/mock` gains a `Usage`
   field. Guides: `docs/crews.md`, `docs/llms.md`.
-- **Providers report token usage** (non-streaming; PR 2 of 4): `llm/openai`
+- **Providers report token usage** (non-streaming): `llm/openai`
   (`Call`, `CallWithTools`, `WebSearch`; cached and reasoning tokens),
   `llm/anthropic` (same; cache reads folded into `InputTokens`, cache writes
   in `CacheWriteTokens`) and `llm/ollama` (`prompt_eval_count` /
   `eval_count`). `llm/xai` and `llm/orcarouter` report through `llm/openai`.
-- **Streaming token usage** (PR 3 of 4): `CallStream` reports usage before
+- **Streaming token usage**: `CallStream` reports usage before
   the `Done` chunk on `llm/openai` (final usage chunk), `llm/anthropic`
   (`message_start` + `message_delta`, cache-aware) and `llm/ollama` (final
   `done` object); early-ended streams report what was received. **Wire
@@ -32,6 +34,7 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   `stream_options: {"include_usage": true}`; turn it off with
   `openai.WithStreamUsage(false)` / `orcarouter.WithStreamUsage(false)` for
   gateways that reject it.
+- **`examples/usage`**: offline demo of per-task, per-agent and crew totals.
 
 ## [v1.1.0] — 2026-12-04
 
@@ -629,7 +632,8 @@ First public release: an idiomatic Go port of the CrewAI framework core.
   runtime inter-agent calls), no streaming, in-process memory only, no native
   function calling. See `Plan/PLAN.md` for the full roadmap.
 
-[Unreleased]: https://github.com/rhgs/crewai-go/compare/v1.1.0...HEAD
+[Unreleased]: https://github.com/rhgs/crewai-go/compare/v1.2.0...HEAD
+[v1.2.0]: https://github.com/rhgs/crewai-go/compare/v1.1.0...v1.2.0
 [v1.1.0]: https://github.com/rhgs/crewai-go/compare/v1.0.0...v1.1.0
 [v1.0.0]: https://github.com/rhgs/crewai-go/compare/v0.9.0...v1.0.0
 [v0.9.0]: https://github.com/rhgs/crewai-go/compare/v0.8.0...v0.9.0

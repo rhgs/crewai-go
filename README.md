@@ -86,6 +86,7 @@
 - 🔌 **MCP** — connect to Model Context Protocol servers and expose their tools as `crewai.Tool` (schema-preserving).
 - 📡 **Progress & warnings** — real-time `WithProgress` callbacks and per-task non-fatal warnings.
 - 🌊 **Streaming** — optional `StreamingLLM` + `Crew.WithStream` for final-answer token deltas (ReAct/native no-tools); Task/Agent demux on Async waves.
+- 🧮 **Token usage** — provider-reported tokens (input, output, cache, reasoning) per task, agent and crew on every call path, streaming included.
 - 🔀 **Flows** — typed `Flow[S]` event-driven runner (`Start` / `Listen` / `Router`) that composes crews as steps without replacing Sequential/Hierarchical/Staged.
 - 📊 **Lifecycle events** — `WithEvents` / `CrewEvent` metadata telemetry (llm_call, react turns, repairs) alongside Progress.
 - ✅ **Testable** — mock LLM included; ~90% core coverage.
@@ -772,7 +773,18 @@ go run ./examples/xai_oauth
 | Plan / Roadmap | [EN](Plan/PLAN.md) | [PT](Plan/PLAN.pt-BR.md) |
 | Security policy | [EN](SECURITY.md) | — |
 
-### What's new in v1.1.0
+### What's new in v1.2.0
+
+Additive release on the v1 contract. Requires Go 1.26+ (unchanged since v1.1.0).
+
+| Feature | Description | Docs (EN) | Docs (PT) |
+|---------|-------------|-----------|-----------|
+| **Token usage** | `CrewOutput.Usage`, `UsageByAgent`, `TaskOutput.Usage`, `FlowResult.Usage`: provider-reported input, output, cache and reasoning tokens on every call path (ReAct, native tools, repairs, loop evaluator, manager, delegation, streaming). | [docs/crews.md](docs/crews.md#token-usage) | [docs/pt-BR/crews.md](docs/pt-BR/crews.md#uso-de-tokens) |
+| **`ReportUsage`** | One call for custom LLMs; no interface change. `ContextWithUsage` + `UsageCollector` observe usage outside `Kickoff`. | [docs/llms.md](docs/llms.md#token-usage) | [docs/pt-BR/llms.md](docs/pt-BR/llms.md#uso-de-tokens) |
+| **Providers** | OpenAI / xAI / OrcaRouter, Anthropic (cache-aware), Ollama report on `Call`, `CallWithTools`, `WebSearch` and `CallStream`. Streaming OpenAI requests send `stream_options.include_usage` (`WithStreamUsage(false)` to opt out). | [docs/llms.md](docs/llms.md#token-usage) | [docs/pt-BR/llms.md](docs/pt-BR/llms.md#uso-de-tokens) |
+| **Example** | `examples/usage` (offline). | [examples/](examples/) | [examples/](examples/) |
+
+#### Previously in v1.1.0
 
 Additive release on the v1 contract. **Requires Go 1.26+** (Go 1.24/1.25 are past end of support; stay on `v1.0.0` if you cannot upgrade Go).
 

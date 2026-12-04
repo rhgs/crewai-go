@@ -7,10 +7,12 @@ segue o [Versionamento Semantico](https://semver.org/lang/pt-BR/).
 
 ## [Unreleased]
 
+## [v1.2.0] — 2026-12-04
+
 ### Adicionado
 
-- **Contabilização de uso de tokens (núcleo)** — `Plan/PLAN.usage.pt-BR.md`,
-  PR 1 de 4: `Usage`, `UsageCollector`, `ContextWithUsage` e `ReportUsage`. Os
+- **Contabilização de uso de tokens** (`Plan/PLAN.usage.pt-BR.md`):
+  `Usage`, `UsageCollector`, `ContextWithUsage` e `ReportUsage`. Os
   LLMs reportam o que o provider cobrou no `ctx` que recebem; o núcleo anexa
   coletores por chamada, tarefa, agente e crew. Campos novos:
   `CrewOutput.Usage`, `CrewOutput.UsageByAgent`, `TaskOutput.Usage`,
@@ -20,13 +22,13 @@ segue o [Versionamento Semantico](https://semver.org/lang/pt-BR/).
   hierárquico, coworkers via delegação, guardrails da crew), inclusive
   chamadas que falharam depois. O `llm/mock` ganha o campo `Usage`. Guias:
   `docs/pt-BR/crews.md`, `docs/pt-BR/llms.md`.
-- **Providers reportam o uso de tokens** (sem streaming; PR 2 de 4):
+- **Providers reportam o uso de tokens** (sem streaming):
   `llm/openai` (`Call`, `CallWithTools`, `WebSearch`; tokens em cache e de
   reasoning), `llm/anthropic` (idem; leituras de cache somadas em
   `InputTokens`, escritas de cache em `CacheWriteTokens`) e `llm/ollama`
   (`prompt_eval_count` / `eval_count`). `llm/xai` e `llm/orcarouter` reportam
   via `llm/openai`.
-- **Uso de tokens em streaming** (PR 3 de 4): o `CallStream` reporta o uso
+- **Uso de tokens em streaming**: o `CallStream` reporta o uso
   antes do chunk `Done` no `llm/openai` (chunk final de uso), no
   `llm/anthropic` (`message_start` + `message_delta`, com cache) e no
   `llm/ollama` (objeto final `done`); streams interrompidos reportam o que
@@ -34,6 +36,7 @@ segue o [Versionamento Semantico](https://semver.org/lang/pt-BR/).
   passam a enviar `stream_options: {"include_usage": true}`; desligue com
   `openai.WithStreamUsage(false)` / `orcarouter.WithStreamUsage(false)` para
   gateways que o rejeitam.
+- **`examples/usage`**: demo offline dos totais por tarefa, agente e crew.
 
 ## [v1.1.0] — 2026-12-04
 
@@ -655,7 +658,8 @@ Primeira release pública: um port idiomático do núcleo do framework CrewAI pa
   chamadas entre agentes em tempo de execução), sem streaming, memória apenas em
   processo, sem function calling nativo. Veja `Plan/PLAN.md` para o roadmap completo.
 
-[Unreleased]: https://github.com/rhgs/crewai-go/compare/v1.1.0...HEAD
+[Unreleased]: https://github.com/rhgs/crewai-go/compare/v1.2.0...HEAD
+[v1.2.0]: https://github.com/rhgs/crewai-go/compare/v1.1.0...v1.2.0
 [v1.1.0]: https://github.com/rhgs/crewai-go/compare/v1.0.0...v1.1.0
 [v1.0.0]: https://github.com/rhgs/crewai-go/compare/v0.9.0...v1.0.0
 [v0.9.0]: https://github.com/rhgs/crewai-go/compare/v0.8.0...v0.9.0

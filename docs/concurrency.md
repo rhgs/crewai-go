@@ -117,6 +117,9 @@ LLM I/O itself is deterministic.
 - **`Progress` + `Events`**: dual-emit for Progress-shaped lifecycle; use one
   sink or compose carefully (avoid double-handling if you wrap
   `ProgressAsEvents` **and** `WithEvents`).
+- **Token usage**: `ReportUsage` and `UsageCollector` are concurrency-safe.
+  Async waves and parallel stages report into the same task/crew collectors;
+  totals are sums, so they do not depend on completion order.
 
 ## Kickoff single-flight
 
