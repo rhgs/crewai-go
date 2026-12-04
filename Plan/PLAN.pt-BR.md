@@ -348,7 +348,7 @@ race-clean, docs EN+PT, sem novas deps no core salvo aceite explícito).
 | Entregue (memory-async P3) | **M5** `recall_memory` / `remember` | Opt-in `EnableMemoryTools` (D-MT1–D-MT5) |
 | Entregue (memory-async P3) | **A5** alias `Process=DAG` | `const DAG = Sequential` + `WithAsyncAll` (D-A7) |
 | P1 (v1.2.0) | **Contabilização de uso de tokens** | **Entregue na v1.2.0** (PRs #61–#63): [`PLAN.usage.pt-BR.md`](PLAN.usage.pt-BR.md) — canal `ReportUsage` via context, totais em `TaskOutput` / `CrewOutput`, D-U1–D-U10 |
-| P1 (v1.3.0) | **Hooks de execução** | **Rascunho** (2026-12-04): [`PLAN.hooks.pt-BR.md`](PLAN.hooks.pt-BR.md) — antes/depois da chamada ao modelo e à tool, bloqueio fail-closed, `RequireApproval`, D-H1–D-H12 |
+| P1 (v1.3.0) | **Hooks de execução** | **Em andamento** (decisões confirmadas; PR 1 em revisão): [`PLAN.hooks.pt-BR.md`](PLAN.hooks.pt-BR.md) — antes/depois da chamada ao modelo e à tool, bloqueio fail-closed, `RequireApproval`, D-H1–D-H12 |
 
 ## 7. Decisões em aberto
 

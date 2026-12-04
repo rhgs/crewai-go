@@ -301,6 +301,12 @@ lifecycle records (`CrewEvent`): kickoff, task/stage/wave, `llm_call_*`,
 Flow runs emit `flow_started` / `flow_step_*` / `flow_completed` via
 `Flow.WithEvents` (same `CrewEvent` type, metadata-only).
 
+Every model call the crew makes emits one `llm_call_started` /
+`llm_call_completed` pair. `Attrs["purpose"]` says which: `react`, `answer`,
+`tools` (native tool calling), `gather` / `structured` (structured output),
+`plan` / `evaluate` / `rewrite` (agentic loop) or `manager` (hierarchical
+delegation); `Attrs["model"]` and the token usage keys come with it.
+
 ```go
 crew.WithEvents(func(ev crewai.CrewEvent) {
     // JSON-serializable; concurrent-safe; panics recovered

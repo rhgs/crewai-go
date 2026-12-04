@@ -185,18 +185,17 @@ func truncateToolOutput(s string) string {
 // only called when Agent.ToolMode == "native" and the LLM implements
 // ToolCallingLLM.
 func executeTaskWithTools(ctx context.Context, a *Agent, t *Task, contextText string, log *slog.Logger) (string, []ToolTrace, []Fact, error) {
-	tcll, ok := a.LLM.(ToolCallingLLM)
-	if !ok {
+	if _, ok := a.LLM.(ToolCallingLLM); !ok {
 		return "", nil, nil, ErrNativeToolsUnsupported
 	}
 
 	tools := effectiveTools(a, t)
 	if len(tools) == 0 {
 		// No tools: same streaming path as ReAct no-tools (D-S4).
-		out, err := callLLMTextEvent(ctx, a, t, []Message{
+		out, err := modelCallText(ctx, a, t, purposeAnswer, 0, []Message{
 			SystemMessage(buildSystemPrompt(a)),
 			UserMessage(buildTaskPrompt(t, contextText)),
-		}, 0)
+		})
 		return strings.TrimSpace(stripFinalAnswer(out)), nil, nil, err
 	}
 
@@ -221,7 +220,7 @@ func executeTaskWithTools(ctx context.Context, a *Agent, t *Task, contextText st
 		default:
 		}
 
-		resp, err := tcll.CallWithTools(ctx, messages, specs)
+		resp, err := modelCallWithTools(ctx, a, t, purposeTools, i, messages, specs)
 		if err != nil {
 			return "", traces, collectedFacts, fmt.Errorf("agent %q: %w", a.Role, err)
 		}
@@ -279,18 +278,11 @@ func executeTaskWithTools(ctx context.Context, a *Agent, t *Task, contextText st
 
 			log.InfoContext(ctx, "native tool call", "agent", a.Role, "tool", tc.Function.Name, "args", string(tc.Function.Arguments))
 
-			result, err := tool.Call(ctx, string(tc.Function.Arguments))
+			run := invokeTool(ctx, tool, tc.Function.Name, string(tc.Function.Arguments))
 			trace.Duration = time.Since(start)
-			if err != nil {
-				trace.Failed = true
-				trace.Output = fmt.Sprintf("Error running tool %q: %v", tc.Function.Name, err)
-			} else {
-				trace.Output = truncateToolOutput(result)
-				// Collect facts from FactSource tools after a successful call.
-				if fs, ok := tool.(FactSource); ok {
-					collectedFacts = dedupFacts(collectedFacts, fs.Facts())
-				}
-			}
+			trace.Failed = run.Failed
+			trace.Output = run.Output
+			collectedFacts = dedupFacts(collectedFacts, run.Facts)
 			emitProgress(ctx, Progress{
 				Agent:    a.Role,
 				Event:    "tool_invoked",

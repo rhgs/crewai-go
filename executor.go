@@ -5,7 +5,6 @@ import (
 	"fmt"
 	"log/slog"
 	"strings"
-	"time"
 )
 
 // executeTask is the dispatch entry point for task execution. It resolves the
@@ -73,7 +72,7 @@ func executeTaskDefault(ctx context.Context, a *Agent, t *Task, contextText stri
 
 	// No tools: a single call is enough (streaming path matrix Yes — D-S4).
 	if len(tools) == 0 {
-		out, err := callLLMTextEvent(ctx, a, t, messages, 0)
+		out, err := modelCallText(ctx, a, t, purposeAnswer, 0, messages)
 		if err != nil {
 			return "", nil, fmt.Errorf("agent %q: %w", a.Role, err)
 		}
@@ -95,7 +94,7 @@ func executeTaskDefault(ctx context.Context, a *Agent, t *Task, contextText stri
 			Agent:     a.Role,
 			Iteration: i,
 		})
-		out, err := callLLMPlainEvent(ctx, a, t, messages, i)
+		out, err := modelCall(ctx, a, t, purposeReact, i, messages)
 		if err != nil {
 			return "", collectedFacts, fmt.Errorf("agent %q: %w", a.Role, err)
 		}
@@ -122,26 +121,14 @@ func executeTaskDefault(ctx context.Context, a *Agent, t *Task, contextText stri
 				action, strings.Join(toolNames(tools), ", "))
 		} else {
 			log.InfoContext(ctx, "tool invoked", "agent", a.Role, "tool", action, "input", input)
-			toolStart := time.Now()
-			result, err := tool.Call(ctx, input)
-			toolDur := time.Since(toolStart)
-			if err != nil {
-				observation = fmt.Sprintf("Error running tool %q: %v", action, err)
-			} else {
-				// Bound observation size the same way native tool calling
-				// does, so a single runaway tool cannot blow up the next
-				// prompt (or the process heap).
-				observation = truncateToolOutput(result)
-				// Collect facts from FactSource tools after a successful call.
-				if fs, ok := tool.(FactSource); ok {
-					collectedFacts = dedupFacts(collectedFacts, fs.Facts())
-				}
-			}
+			run := invokeTool(ctx, tool, action, input)
+			observation = run.Output
+			collectedFacts = dedupFacts(collectedFacts, run.Facts)
 			emitProgress(ctx, Progress{
 				Agent:    a.Role,
 				Event:    "tool_invoked",
 				Tool:     action,
-				Duration: toolDur,
+				Duration: run.Duration,
 			})
 		}
 
@@ -238,108 +225,4 @@ func firstLine(s string) string {
 		}
 	}
 	return ""
-}
-
-// callLLMTextEvent wraps callLLMText with llm_call_* events (D-C3/D-C9).
-func callLLMTextEvent(ctx context.Context, a *Agent, t *Task, messages []Message, iteration int) (string, error) {
-	taskName := ""
-	if t != nil {
-		taskName = taskLabel(t, 0)
-	}
-	agentRole := ""
-	model := ""
-	if a != nil {
-		agentRole = a.Role
-		if a.LLM != nil {
-			model = a.LLM.Model()
-		}
-	}
-	attrs := map[string]any{}
-	if model != "" {
-		attrs["model"] = model
-	}
-	emitEvent(ctx, CrewEvent{
-		Type:      EventLLMCallStarted,
-		Task:      taskName,
-		Agent:     agentRole,
-		Iteration: iteration,
-		Attrs:     attrs,
-	})
-	start := time.Now()
-	callUsage := &UsageCollector{}
-	out, err := callLLMText(ContextWithUsage(ctx, callUsage), a.LLM, messages, t, a)
-	usageAttrs(attrs, callUsage.Total())
-	ev := CrewEvent{
-		Type:       EventLLMCallCompleted,
-		Task:       taskName,
-		Agent:      agentRole,
-		Iteration:  iteration,
-		DurationMs: time.Since(start).Milliseconds(),
-		Attrs:      attrs,
-	}
-	if err != nil {
-		emitEventErr(ctx, ev, err)
-		return "", err
-	}
-	emitEvent(ctx, ev)
-	return out, nil
-}
-
-// callLLMPlainEvent wraps a.LLM.Call with llm_call_* events (tool/ReAct path).
-func callLLMPlainEvent(ctx context.Context, a *Agent, t *Task, messages []Message, iteration int) (string, error) {
-	taskName := ""
-	if t != nil {
-		taskName = taskLabel(t, 0)
-	}
-	agentRole := ""
-	model := ""
-	var llm LLM
-	if a != nil {
-		agentRole = a.Role
-		llm = a.LLM
-		if llm != nil {
-			model = llm.Model()
-		}
-	}
-	attrs := map[string]any{}
-	if model != "" {
-		attrs["model"] = model
-	}
-	emitEvent(ctx, CrewEvent{
-		Type:      EventLLMCallStarted,
-		Task:      taskName,
-		Agent:     agentRole,
-		Iteration: iteration,
-		Attrs:     attrs,
-	})
-	start := time.Now()
-	if llm == nil {
-		err := ErrNoLLM
-		emitEventErr(ctx, CrewEvent{
-			Type:       EventLLMCallCompleted,
-			Task:       taskName,
-			Agent:      agentRole,
-			Iteration:  iteration,
-			DurationMs: time.Since(start).Milliseconds(),
-			Attrs:      attrs,
-		}, err)
-		return "", err
-	}
-	callUsage := &UsageCollector{}
-	out, err := llm.Call(ContextWithUsage(ctx, callUsage), messages)
-	usageAttrs(attrs, callUsage.Total())
-	ev := CrewEvent{
-		Type:       EventLLMCallCompleted,
-		Task:       taskName,
-		Agent:      agentRole,
-		Iteration:  iteration,
-		DurationMs: time.Since(start).Milliseconds(),
-		Attrs:      attrs,
-	}
-	if err != nil {
-		emitEventErr(ctx, ev, err)
-		return "", err
-	}
-	emitEvent(ctx, ev)
-	return out, nil
 }

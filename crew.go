@@ -1278,7 +1278,7 @@ func (c *Crew) delegate(ctx context.Context, manager *Agent, task *Task) *Agent 
 	b.WriteString("\nRespond ONLY with the exact role of the chosen member, with no other text.")
 
 	// Attribute the manager's tokens to its own role (D-U4).
-	resp, err := manager.LLM.Call(ContextWithAgentRole(ctx, manager.Role), []Message{
+	resp, err := modelCall(ContextWithAgentRole(ctx, manager.Role), manager, task, purposeManager, 0, []Message{
 		SystemMessage(buildSystemPrompt(manager)),
 		UserMessage(b.String()),
 	})
