@@ -39,6 +39,7 @@ the barrier fold so async waves stay deterministic. Failed tasks are captured
 but not published unless they make it into the fold.
 
 Default (bodies off): `kickoff_id`, `wave`, `task`, `agent`, `duration_ms`,
-fact provenance fields (no `claim`), tool names/durations (no args/output).
+fact provenance fields (no `claim`), tool names/durations (no args/output),
+and `usage` (token counts, when the provider reported any).
 
 Offline demo: `examples/trace_export`.

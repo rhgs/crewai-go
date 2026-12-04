@@ -2,33 +2,38 @@
 
 ## Thread
 
-> 1/ Just shipped crewai-go v0.4.0 — an idiomatic Go port of CrewAI.
+> 1/ Just shipped crewai-go v1.2.0 — an idiomatic Go port of CrewAI.
 >    Multi-agent LLM orchestration. **Zero external dependencies** —
->    pure Go stdlib. Single binary, ms cold start.
+>    pure Go stdlib. Stable v1 API, single binary, ms cold start.
 >    https://github.com/rhgs/crewai-go
 
-> 2/ What’s new:
->    • **Staged** process — stages run sequentially, tasks within a stage run concurrently
->    • **Agentic loop** — opt-in Plan–Execute–Evaluate–Refine with independent evaluator
->    • ~94% test coverage, hard 90% gate in CI, `-race` clean
+> 2/ New in v1.2.0: **token usage accounting**.
+>    `out.Usage`, `out.UsageByAgent`, per-task and per-flow totals —
+>    input, output, cache and reasoning tokens as the provider billed them,
+>    on every call path (ReAct, native tools, repairs, delegation, streaming).
 
-> 3/ Provider-native tool calling (OpenAI, Anthropic, Ollama) with
->    automatic fallback to ReAct when unsupported. Plus 7 web search
->    providers, JSON Schema repair loop, guardrails, facts & provenance.
+> 3/ What's already there:
+>    • Sequential / Hierarchical / Staged processes + Async waves (DAG)
+>    • ReAct by default, opt-in native tool calling, MCP tools
+>    • Typed `Flow[S]`, streaming, lifecycle events, JSONL traces
+>    • Structured output (JSON Schema + repair), guardrails, memory
 
-> 4/ Try it — `go run ./examples/agentic_loop` works **fully offline**
->    with the bundled mock LLM. No API key needed.
->
->    Bilingual docs (EN + pt-BR). PRs welcome.
->    https://github.com/rhgs/crewai-go/blob/main/CONTRIBUTING.md
+> 4/ Providers: OpenAI (+ compatible: Ollama, Groq, Azure…), Anthropic,
+>    xAI and the OrcaRouter gateway — or your own `LLM` interface.
+>    Custom LLMs report usage with one call: `crewai.ReportUsage(ctx, u)`.
 
-> 5/ Thanks to @joaomdmoura and the CrewAI Python team for the original
->    design. If you’re using CrewAI in Python and want a stdlib-only Go
->    version, give it a ⭐ and tell me what you’d improve.
+> 5/ Try it offline — `go run ./examples/usage` or
+>    `go run ./examples/agentic_loop` use the bundled mock LLM.
+>    No API key needed. 29 examples, ~94% coverage, `-race` in CI on Go 1.26 and 1.27.
+>    Bilingual docs (EN + pt-BR).
+
+> 6/ Thanks to @joaomdmoura and the CrewAI Python team for the original
+>    design. If you use CrewAI in Python and want a stdlib-only Go
+>    version, give it a ⭐ and tell me what you'd improve.
 
 ## Single-tweet alt
 
-> crewai-go v0.4.0 — idiomatic Go port of CrewAI. Multi-agent orchestration, ReAct + native tool calling, opt-in agentic loop. **Zero dependencies, stdlib only.** Single binary, ms cold start, ~94% test coverage.
+> crewai-go v1.2.0 — idiomatic Go port of CrewAI, now with token usage per task, agent and crew. Multi-agent orchestration, native tool calling, MCP, flows, streaming. **Zero dependencies, stdlib only.** Stable v1 API, ~94% coverage.
 >
 > https://github.com/rhgs/crewai-go
 

@@ -21,8 +21,8 @@
 // executes directly, without text parsing.
 //
 // Providers that support ToolCallingLLM: llm/ollama, llm/openai,
-// llm/anthropic, llm/orcarouter, llm/xai. Providers that do not: llm/mock
-// (uses a queued response mechanism for tests).
+// llm/anthropic, llm/orcarouter, llm/xai, and llm/mock (scripted tool
+// calls for tests).
 //
 // ToolTraces in TaskOutput record each native tool invocation (name, args,
 // output, duration, failed) for observability. Facts from FactSource tools
@@ -120,10 +120,12 @@
 //	task.Structured = structured
 //
 // The built-in validator is a stdlib-only subset of JSON Schema: type,
-// properties, required, enum, items, additionalProperties, minLength/
-// maxLength (bytes), minimum/maximum/exclusive*, minItems/maxItems,
-// pattern, and oneOf/anyOf/allOf. WithStrictSchema rejects unsupported
-// keywords ($ref, if/then/else, format, ...) at NewStructuredOutput time.
+// properties, required, enum, const, items, additionalProperties,
+// minLength/maxLength (bytes), numeric and array bounds, pattern, format
+// (date-time, date, time, email, uri, uri-reference, uuid, ipv4, ipv6),
+// oneOf/anyOf/allOf, not, if/then/else, property counts, uniqueItems and
+// local $ref. WithStrictSchema rejects unsupported keywords (unevaluated*,
+// remote $ref, dependent*) at NewStructuredOutput time.
 //
 // WithAllowTools() runs a bounded tool gather phase (ReAct or native)
 // before JSON capture; FactSource facts are preserved. If gather hits

@@ -106,6 +106,31 @@ A uma tarefa específica (sobrepõe as do agente só naquela tarefa):
 tarefa.Tools = []crewai.Tool{clima}
 ```
 
+## Tool calling nativo
+
+Por padrão os agentes usam o protocolo ReAct em texto, descrito abaixo.
+Defina `Agent.ToolMode = crewai.ToolModeNative` para usar o function calling
+do próprio provedor. Suportado por `llm/openai`, `llm/anthropic`,
+`llm/ollama`, `llm/xai`, `llm/orcarouter` e `llm/mock` (tool calls roteirizadas
+para testes).
+
+- As tools vão como `ToolSpec`s; uma tool que implementa `SchemaProvider`
+  envia o próprio JSON Schema; as outras recebem um schema de objeto vazio.
+- Os argumentos são checados antes da chamada (`MaxToolArgsBytes`,
+  `MaxToolArgsDepth`, JSON válido); a saída é truncada em
+  `MaxToolOutputBytes`.
+- Toda chamada fica em `TaskOutput.ToolTraces` (`Tool`, `Args`, `Output`,
+  `Failed`, `Duration`).
+- **Não há fallback automático**: quando o LLM não implementa
+  `ToolCallingLLM`, a tarefa falha com `crewai.ErrNativeToolsUnsupported`.
+
+```go
+agente.ToolMode = crewai.ToolModeNative
+agente.WithTools(tools.Calculator())
+```
+
+Veja [`examples/native_tools`](../../examples/native_tools/) (offline).
+
 ## O protocolo ReAct
 
 Quando um agente tem ferramentas, ele segue um ciclo de **Raciocínio + Ação**.
@@ -234,7 +259,7 @@ ws := tools.NewWebSearch(tools.NewBraveSearch("")) // lê BRAVE_API_KEY
 agente.WithTools(ws)
 ```
 
-### FactSource integration
+### Integração com FactSource
 
 O `WebSearchTool` implementa `crewai.FactSource`. Após cada `Call`
 bem-sucedida, os resultados da busca são transformados em `Fact`s com
@@ -281,13 +306,15 @@ Não construa um tool de "fetch URL" em cima sem a sua própria allowlist.
 | FactSource            | Não                         | Sim                                 |
 | Uso                   | Busca direta em Go          | Ferramenta no loop ReAct             |
 
+## Boas práticas
+
 - **Nomes curtos** e sem espaços (`busca_web`, não `Busca na Web`).
 - **Descrições claras** dizendo *o que faz* e *qual é a entrada esperada*.
 - Ferramentas devem ser **idempotentes** quando possível — o agente pode
   chamá-las mais de uma vez.
 - Respeite o `context.Context` (timeouts/cancelamento) em chamadas de rede.
 
-## Facts e proveniencia
+## Facts e proveniência
 
 Um **Fact** (fato) e uma peca de dado produzida por um conector deterministico,
 nao pelo LLM. Sempre carrega proveniencia (organizacao fonte, URL fonte,
@@ -336,7 +363,7 @@ anexa em `TaskOutput.Facts` e `CrewOutput.Facts`.
 - Facts sao deduplicados por PayloadHash (primeira ocorrencia mantida).
 - Tools que nao implementam FactSource contribuem com zero facts.
 
-### Guardrails de proveniencia
+### Guardrails de proveniência
 
 Use `AllFactsProvenanced` em um guardrail para exigir que todo fato tenha
 SourceURL e PayloadHash:

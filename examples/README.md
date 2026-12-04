@@ -27,9 +27,9 @@ Each subfolder is a standalone executable program.
 | `flows_research`| `Flow[S]` Start/Listen/Router (offline)            | ❌ No                   |
 | `declarative`   | `LoadCrewFile` JSON-subset + Build (offline)       | ❌ No                   |
 | `trace_export`  | `TraceRecorder` JSONL metadata-only (offline)      | ❌ No                   |
-| `native_tools`  | Provider-native function calling (`ToolModeNative`) | ✅ OpenAI / offline wiring |
-| `facts`         | `Fact` provenance from deterministic tools         | ❌ No                   |
-| `guardrails`    | Post-output `Guardrail` blocking invalid results   | ❌ No                   |
+| `native_tools`  | Provider-native function calling (`ToolModeNative`, mock) | ❌ No            |
+| `facts`         | `Fact` provenance from deterministic tools         | ✅ OpenAI               |
+| `guardrails`    | Post-output `Guardrail` blocking invalid results   | ✅ OpenAI               |
 | `xai_oauth`     | Grok via API key or subscription OAuth             | ✅ xAI                  |
 | `orcarouter`    | OpenAI-compatible gateway (`orcarouter/auto`, session affinity) | ✅ OrcaRouter |
 | `logging`       | Custom `*slog.Logger` with `RedactHandler`           | ❌ No                   |
@@ -39,11 +39,26 @@ Each subfolder is a standalone executable program.
 ## Running
 
 ```bash
-# Without an API key:
+# Without an API key (offline):
 go run ./examples/custom_llm
-go run ./examples/flows_research  # Flow[S] offline demo
-go run ./examples/declarative  # LoadCrewFile JSON-subset (offline)
-go run ./examples/trace_export  # TraceRecorder JSONL (offline)
+go run ./examples/flows_research  # Flow[S] Start/Listen/Router
+go run ./examples/declarative     # LoadCrewFile JSON-subset
+go run ./examples/trace_export    # TraceRecorder JSONL
+go run ./examples/events          # WithEvents JSONL
+go run ./examples/streaming       # mock stream demux
+go run ./examples/usage           # token usage totals
+go run ./examples/async_tasks     # Task.Async waves; USE_OPENAI=1 for live
+go run ./examples/memory_file     # FileStore JSONL; MEMORY_DIR optional
+go run ./examples/memory_embed    # AutoEmbed + cosine (mock)
+go run ./examples/memory_tools    # recall_memory / remember
+go run ./examples/agentic_loop    # mock LLM
+go run ./examples/native_tools    # ToolModeNative with the mock
+go run ./examples/tools_http      # HTTPFetch httptest
+go run ./examples/tools_files     # FileRead/FileWrite jail
+go run ./examples/rag_file        # RAG pattern FileStore
+go run ./examples/logging         # redaction demo
+go run ./examples/mcp             # wiring; live with MCP_ENDPOINT
+go run ./examples/ollama          # local Ollama (OLLAMA_CLOUD=1 for cloud)
 
 # With OpenAI:
 export OPENAI_API_KEY=sk-...
@@ -51,25 +66,18 @@ go run ./examples/basic
 go run ./examples/sequential
 go run ./examples/hierarchical
 go run ./examples/staged
-go run ./examples/events      # WithEvents JSONL (offline)
-go run ./examples/streaming  # offline mock stream demux
-go run ./examples/usage      # token usage totals (offline)
-go run ./examples/async_tasks  # offline mock; USE_OPENAI=1 for live
-go run ./examples/memory_file  # FileStore JSONL; MEMORY_DIR optional
-go run ./examples/memory_embed # AutoEmbed + cosine (mock)
-go run ./examples/memory_tools # recall_memory / remember (offline)
-go run ./examples/agentic_loop   # offline, mock LLM
 go run ./examples/tools
-go run ./examples/tools_http   # HTTPFetch httptest (offline)
-go run ./examples/tools_files  # FileRead/FileWrite jail (offline)
-go run ./examples/rag_file     # RAG pattern FileStore (offline)
-go run ./examples/logging      # offline redaction demo
-go run ./examples/delegation   # wiring; live with OPENAI_API_KEY
-go run ./examples/mcp          # wiring; live with MCP_ENDPOINT
+go run ./examples/facts
+go run ./examples/guardrails
+go run ./examples/delegation      # wiring without the key
+
+# With xAI:
+export XAI_API_KEY=xai-...        # or XAI_OAUTH=1 + XAI_CLIENT_ID
+go run ./examples/xai_oauth
 
 # With OrcaRouter (OpenAI-compatible gateway):
 export ORCAROUTER_API_KEY=sk-orca-...
-go run ./examples/orcarouter   # ORCAROUTER_MODEL optional (default: orcarouter/auto)
+go run ./examples/orcarouter      # ORCAROUTER_MODEL optional (default: orcarouter/auto)
 ```
 
 To use another provider (Anthropic, Ollama, Groq…), swap the LLM creation line.

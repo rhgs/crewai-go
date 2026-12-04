@@ -8,11 +8,13 @@
 
 - **Repo:** https://github.com/rhgs/crewai-go
 - **Category:** Artificial Intelligence
-- **Why it fits:** Multi-agent orchestration framework, stdlib only, actively
-  maintained (CI green, ~94% test coverage, gated at 90% in CI).
-- **Differentiator vs. existing entries:** only project in this list that
-  implements a multi-agent framework with **zero external dependencies**
-  (others use langchaingo, etc.).
+- **Why it fits:** Multi-agent orchestration framework, stdlib only, stable v1
+  API (v1.2.0), actively maintained (CI green on Go 1.26 and 1.27, ~94% test
+  coverage, gated at 90% in CI, `-race` clean).
+- **Differentiator vs. existing entries:** a multi-agent framework with
+  **zero external dependencies** (`go.mod` has no `require` lines), where
+  similar projects build on langchaingo or provider SDKs. Check the current
+  list before claiming it is the only one.
 
 ```diff
 @@ Artificial Intelligence @@
@@ -27,7 +29,7 @@
 
 ```diff
 @@ Agent / Orchestration @@
-+ - [crewai-go](https://github.com/rhgs/crewai-go) - Idiomatic Go port of CrewAI. Sequential, Hierarchical, and Staged processes; ReAct + native tool calling; agentic loop (Plan-Execute-Evaluate-Refine). Zero dependencies.
++ - [crewai-go](https://github.com/rhgs/crewai-go) - Idiomatic Go port of CrewAI. Sequential, Hierarchical and Staged processes; ReAct + native tool calling; MCP tools; typed flows; streaming; per-agent token usage. Zero dependencies.
 ```
 
 ---
@@ -38,7 +40,7 @@
 
 ```diff
 @@ Frameworks / Multi-agent @@
-+ - [crewai-go](https://github.com/rhgs/crewai-go) - Go port of CrewAI. Agents, tasks, crews, processes (sequential / hierarchical / staged). Web search, guardrails, structured output, facts & provenance. Zero dependencies (stdlib only).
++ - [crewai-go](https://github.com/rhgs/crewai-go) - Go port of CrewAI. Agents, tasks, crews, processes (sequential / hierarchical / staged), typed flows, MCP tools, token usage accounting. Web search, guardrails, structured output, facts & provenance. Zero dependencies (stdlib only).
 ```
 
 ---

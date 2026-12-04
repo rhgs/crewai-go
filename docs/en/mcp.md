@@ -47,7 +47,7 @@ Go duration string (`"30s"`, `"1m"`, `"0s"`). Omitted values use
       "name": "receita-federal",
       "endpoint": "https://mcp.example.com/rf",
       "headers": {
-        "Authorization": "Bearer ${RF_TOKEN}"
+        "Authorization": "Bearer <TOKEN>"
       },
       "timeout": "30s"
     },
@@ -59,6 +59,10 @@ Go duration string (`"30s"`, `"1m"`, `"0s"`). Omitted values use
   ]
 }
 ```
+
+Header values are used literally: `LoadConfig` does not expand `${ENV}`
+references. Keep a file with a real token out of git, or build the client
+in Go instead: `mcp.New(endpoint, mcp.WithHeader("Authorization", "Bearer "+os.Getenv("RF_TOKEN")))`.
 
 ```go
 clients, err := mcp.LoadConfig(ctx, "/etc/auditor/mcp-servers.json",
@@ -154,5 +158,5 @@ results before they enter the LLM prompt.
 
 ## Coverage
 
-Both `client_test.go`, `config_test.go`, and `adapter_test.go` run under
+All of `client_test.go`, `config_test.go` and `adapter_test.go` run under
 `go test -race ./mcp/...` and cover >90% of statements.

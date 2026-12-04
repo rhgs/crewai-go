@@ -161,20 +161,10 @@ tarefa.Structured = structured
 
 ### Palavras-chave de schema suportadas
 
-O validador embutido e um **subconjunto stdlib** do JSON Schema:
-
-| Keyword | Notas |
-|---|---|
-| `type`, `properties`, `required`, `enum`, `items` | Nucleo (inalterado) |
-| `additionalProperties` | `false` rejeita keys desconhecidas; objeto valida extras |
-| `minLength`, `maxLength` | Tamanho de string em **bytes** (`len(s)`), nao runes |
-| `minimum`, `maximum` | Numeros como `float64` |
-| `exclusiveMinimum`, `exclusiveMaximum` | Bool (draft-04) ou numerico (draft-06+) |
-| `minItems`, `maxItems` | Arrays |
-| `pattern` | `regexp` do Go; tamanho do pattern limitado a `MaxSchemaPatternLen` (512) |
-| `oneOf`, `anyOf`, `allOf` | Composicao |
-
-**Nao suportado na tabela acima (lista pré-v0.8):** ver a subseção **Keywords de JSON Schema** abaixo para a allowlist atual. Ainda rejeitados com `WithStrictSchema`: `unevaluated*`, `$ref` remoto, `dependent*` e a maioria das keywords restantes do draft 2020-12.
+O validador embutido é um **subconjunto stdlib** do JSON Schema. A lista
+completa e atual está em [Keywords de JSON Schema](#keywords-de-json-schema-validador-stdlib)
+abaixo; `WithStrictSchema` ainda rejeita `unevaluated*`, `$ref` remoto e
+`dependent*`.
 
 ### Erros
 

@@ -38,6 +38,6 @@ Tasks que falham são capturadas mas não publicadas.
 
 Default (bodies off): `kickoff_id`, `wave`, `task`, `agent`, `duration_ms`,
 campos de proveniência de facts (sem `claim`), nomes/duração de tools (sem
-args/output).
+args/output) e `usage` (contagem de tokens, quando o provider reportou).
 
 Demo offline: `examples/trace_export`.

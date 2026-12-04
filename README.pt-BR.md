@@ -37,12 +37,13 @@
 - [Logging](#logging)
 - [Processos: sequencial, hierárquico e em estágios](#processos-sequencial-hierárquico-e-em-estágios)
 - [Agentic loop](#agentic-loop)
-- [Saida estruturada](#saida-estruturada)
+- [Saída estruturada](#saída-estruturada)
 - [Guardrails](#guardrails)
-- [Facts e proveniência](#facts-e-proveniencia)
+- [Facts e proveniência](#facts-e-proveniência)
 - [MCP](#mcp-model-context-protocol)
 - [Flows](#flows)
 - [Progresso e warnings](#progresso-e-warnings)
+- [Delegação entre agents](#delegação-entre-agents)
 - [Memória](#memória)
 - [Exemplos](#exemplos)
 - [Documentação](#documentação)
@@ -52,6 +53,7 @@
 - [Escopo da v1 (de propósito)](#escopo-da-v1-de-propósito)
 - [Contribuindo](#contribuindo)
 - [Licença](#licença)
+- [Changelog](#changelog)
 
 ---
 
@@ -64,8 +66,8 @@
 - 📋 **Saída estruturada** — tarefas podem exigir JSON validado contra um JSON Schema, com loop de reparo limitado.
 - 🛡️ **Guardrails** — validação pós-saída em código que bloqueia publicação de saídas que violam invariantes de negócio.
 - 📌 **Facts e proveniência** — tipo Fact de primeira classe, populado apenas por ferramentas conectoras determinísticas, nunca pelo LLM, com metadados de proveniência completos.
-- 🔧 **Native tool calling** — use function calling nativa do provedor (OpenAI, Anthropic, Ollama, xAI, OrcaRouter) em vez de ReAct baseado em texto, com fallback automático e observabilidade de traces.
-- 🔍 **Web search** — busque a web via `WebSearcher` (Ollama, OpenAI, Anthropic, xAI, OrcaRouter) com `crewai.SearchWeb`, ou via `WebSearchTool` no loop ReAct com 7 provedores (Wikipedia, LangSearch, Serpstack, DuckDuckGo, Google, Brave) e proteção SSRF.
+- 🔧 **Native tool calling** — use function calling nativa do provedor (OpenAI, Anthropic, Ollama, xAI, OrcaRouter) em vez de ReAct baseado em texto (opt-in via `Agent.ToolMode`), com observabilidade de traces.
+- 🔍 **Web search** — busque a web via `WebSearcher` (Ollama, OpenAI, Anthropic, xAI, OrcaRouter) com `crewai.SearchWeb`, ou via `WebSearchTool` no loop ReAct com 6 provedores (Wikipedia, LangSearch, Serpstack, DuckDuckGo, Google, Brave) e proteção SSRF.
 - 📝 **Logging estruturado** via `log/slog` da stdlib — injetar `*slog.Logger` customizado em `Crew` e `Agent`, com fallback para o `Verbose` legado.
 - ⚡ **Waves assíncronas (v0.6)** — `Task.Async` se sobrepõe em
   Sequential/Hierarchical; `Task.Context` é a DAG; **fold por ordem de
@@ -276,7 +278,7 @@ O agente usa ferramentas via o protocolo **ReAct** (`Thought → Action → Acti
 
 ## Native tool calling
 
-Para provedores que suportam function calling nativo (OpenAI, Anthropic, Ollama), defina `Agent.ToolMode` para usar o tool calling embutido do provedor em vez do ReAct baseado em texto:
+Para provedores que suportam function calling nativo (OpenAI, Anthropic, Ollama, xAI, OrcaRouter; também `llm/mock` para testes), defina `Agent.ToolMode` para usar o tool calling embutido do provedor em vez do ReAct baseado em texto:
 
 ```go
 llm := ollama.New("llama3.2")
@@ -298,7 +300,7 @@ for _, trace := range out.TasksOutput[0].ToolTraces {
 }
 ```
 
-Quando `ToolMode` e `"native"` mas o LLM nao implementa `ToolCallingLLM`, o executor retorna `ErrNativeToolsUnsupported`. O padrao (`""` ou `"react"`) usa o loop ReAct existente — sem mudancas no codigo existente. Detalhes em [`docs/pt-BR/tools.md`](docs/pt-BR/tools.md).
+Quando `ToolMode` é `"native"` mas o LLM não implementa `ToolCallingLLM`, o executor retorna `ErrNativeToolsUnsupported`. O padrão (`""` ou `"react"`) usa o loop ReAct existente — sem mudanças no código existente. Detalhes em [`docs/pt-BR/tools.md`](docs/pt-BR/tools.md#tool-calling-nativo).
 
 ## Web search
 
@@ -344,18 +346,18 @@ search := tools.NewWebSearch(nil)
 
 // LangSearch (100% gratuito, summaries semanticos) — web search generalista.
 // Obtenha uma key gratuita em https://langsearch.com
-search := tools.NewWebSearch(tools.NewLangSearch("LANGSEARCH_API_KEY"))
+search := tools.NewWebSearch(tools.NewLangSearch("")) // lê LANGSEARCH_API_KEY
 
 // Serpstack (1000 buscas gratuitas/mes) — dados do Google SERP.
-search := tools.NewWebSearch(tools.NewSerpstack("SERPSTACK_API_KEY"))
+search := tools.NewWebSearch(tools.NewSerpstack("")) // lê SERPSTACK_API_KEY
 
 // Google Custom Search (requer API key + CSE ID).
-search := tools.NewWebSearch(tools.NewGoogleSearch("GOOGLE_API_KEY", "GOOGLE_CSE_ID"))
+search := tools.NewWebSearch(tools.NewGoogleSearch("", "")) // lê GOOGLE_API_KEY / GOOGLE_CSE_ID
 
 // Brave Search (requer API key).
-search := tools.NewWebSearch(tools.NewBraveSearch("BRAVE_API_KEY"))
+search := tools.NewWebSearch(tools.NewBraveSearch("")) // lê BRAVE_API_KEY
 
-// DuckDuckGo (sem key, mas pode ser bloqueado por captcha).
+// DuckDuckGo — deprecated (costuma ser bloqueado por captcha); prefira Wikipedia ou Brave.
 search := tools.NewWebSearch(tools.NewDuckDuckGoSearch())
 
 agente.WithTools(search)
@@ -384,7 +386,7 @@ Se nenhum logger for injetado, `Kickoff` cria um logger de texto no stderr. O ni
 
 | `Verbose` | Nivel padrao | Efeito                                                   |
 |-----------|--------------|----------------------------------------------------------|
-| `false`   | `LevelError` | Apenas warnings e erros (equivalente ao nop legado).      |
+| `false`   | `LevelError` | Apenas erros (equivalente ao nop legado).                 |
 | `true`    | `LevelDebug` | Tudo: debug, info, warn, error.                          |
 
 Quando `WithLogger` e usado, o logger injetado e usado como esta — o chamador controla o nivel e o handler. `Agent.Execute` (standalone, sem crew) usa `slog.Default()` a menos que `Agent.WithLogger` seja definido.
@@ -402,7 +404,7 @@ Veja [`examples/logging/`](examples/logging/) para um exemplo completo. Prefira 
 
 Os subpackages (`llm/*`, `tools/*`) nao logam internamente — eles retornam erros que o executor loga no nivel apropriado.
 
-### Seguranca de logging
+### Segurança de logging
 
 > Logs em nivel Debug incluem a saida completa do LLM (`agent thought` → resposta inteira do modelo) e inputs de ferramentas. Se o destino do log for compartilhado (agregador remoto, por exemplo), a saida pode conter PII ou respostas proprietarias do modelo. Erros de provedores (logados em `WARN` em falhas de delegacao, por exemplo) podem incluir API keys na mensagem.
 >
@@ -487,7 +489,7 @@ nunca passar na avaliacao, `Kickoff` retorna `ErrEvaluationFailed`. Veja
 [docs/pt-BR/agents.md](docs/pt-BR/agents.md) e
 [examples/agentic_loop](examples/agentic_loop).
 
-## Saida estruturada
+## Saída estruturada
 
 Quando uma tarefa precisa de dados tipados e confiaveis (ex. para
 persistir em um banco de dados), defina o campo `Structured` com um JSON
@@ -548,7 +550,7 @@ Guardrails de task tambem podem ser definidos via `tarefa.WithGuardrail(...)`.
 Em caso de falha, `Kickoff` retorna `crewai.ErrBlockedByGuardrail` — a saida
 nunca e parcialmente retornada. Detalhes em [`docs/pt-BR/crews.md`](docs/pt-BR/crews.md).
 
-## Facts e proveniencia
+## Facts e proveniência
 
 Um **Fact** e uma peca de dado produzida por um conector deterministico, nao
 pelo LLM. Carrega proveniencia (fonte, URL, timestamp, hash do payload) para
@@ -644,7 +646,7 @@ crewai.AddWarningFromCtx(ctx, "fonte secundaria em timeout")
 Detalhes em [`docs/pt-BR/crews.md`](docs/pt-BR/crews.md) e
 [`docs/pt-BR/tasks.md`](docs/pt-BR/tasks.md).
 
-## Delegacao entre agents
+## Delegação entre agents
 
 ```go
 researcher.AllowDelegation = true // alvo elegivel
@@ -702,7 +704,6 @@ Execute os exemplos incluídos:
 ```bash
 go run ./examples/custom_llm     # offline, sem chave
 go run ./examples/flows_research # Flow[S] Start/Listen/Router (offline)
-go run ./examples/flows_research # Flow[S] Start/Listen/Router (offline) de API
 go run ./examples/ollama         # Ollama local (ou OLLAMA_CLOUD=1)
 go run ./examples/streaming     # deltas WithStream (mock offline)
 go run ./examples/async_tasks    # waves Task.Async (mock offline)
@@ -747,7 +748,7 @@ go run ./examples/xai_oauth
 | MCP | [PT](docs/pt-BR/mcp.md) | [EN](docs/en/mcp.md) |
 | Registro de decisões | [PT](Plan/DECISIONS.pt-BR.md) | [EN](Plan/DECISIONS.md) |
 | Plano / Roadmap | [PT](Plan/PLAN.pt-BR.md) | [EN](Plan/PLAN.md) |
-| Politica de seguranca | — | [EN](SECURITY.md) |
+| Política de segurança | [PT](SECURITY.pt-BR.md) | [EN](SECURITY.md) |
 
 ### Novidades da v1.2.0
 
@@ -797,7 +798,7 @@ Freeze da API da v0.9.0. **v1.x é aditiva** — breaking change exige path de m
 
 **Também na v0.3.0**: native tool calling, web search, logging estruturado via `log/slog`, redação de segredos.
 
-Veja o [CHANGELOG](CHANGELOG.pt-BR.md) para a lista completa de mudanças e o [release v1.0.0](https://github.com/rhgs/crewai-go/releases/tag/v1.0.0) para detalhes.
+Veja o [CHANGELOG](CHANGELOG.pt-BR.md) para a lista completa de mudanças e o [release v1.2.0](https://github.com/rhgs/crewai-go/releases/tag/v1.2.0) para detalhes.
 
 
 ## Testes
@@ -837,12 +838,11 @@ Os testes são **hermeticos**: usam o LLM `mock` e `httptest`, sem chamadas de r
 | **Waves async sob Sequential/Hierarchical** | ✅ `Task.Async` + DAG via `Task.Context`; agregação por ordem de declaração; teto de workers padrão 8 | ⚠️ async existe via asyncio / event loops, não como agendador de waves first-class com fold na barreira |
 | **Memória de longo prazo plugável (stdlib)** | ✅ `MemoryStore` + `FileStore` JSONL + embeddings opcionais por cosseno; zero deps extras | ⚠️ tipicamente exige Chroma/stores vetoriais externos |
 | **Agentic loop** | ✅ ciclo opt-in Planejar-Executar-Avaliar-Refinar com avaliador independente e refinamentos limitados | ⚠️ workflows agenticos existem, mas não como loop first-class Plan-Execute-Evaluate-Refine com limiar de score |
-| **Native tool calling com fallback** | ✅ `Agent.ToolMode` cai automaticamente para ReAct se o provedor não suportar `ToolCallingLLM` | ❌ sem fallback automático; exige provedor compatível |
-| **Fatos & proveniência** | ✅ tipo `Fact` first-class com `source_org`, `source_url`, `payload_hash`, `collection_time` — populado apenas por ferramentas determinísticas, nunca pelo LLM | ❌ sem rastreamento de proveniência; o LLM pode alucinar "fatos" |
+| **Fatos & proveniência** | ✅ tipo `Fact` first-class com `source_org`, `source_url`, `payload_hash`, `collected_at` — populado apenas por ferramentas determinísticas, nunca pelo LLM | ❌ sem rastreamento de proveniência; o LLM pode alucinar "fatos" |
 | **Guardrails** | ✅ validação pós-output a nível de crew (`Crew.Guardrails`) e de task (`Task.Guardrail`) que bloqueia a publicação de outputs inválidos | ❌ sem hooks de validação pós-output |
 | **Output estruturado com loop de reparo** | ✅ validação JSON Schema com loop de reparo limitado (`RepairMax`, padrão 2) e `ErrRepairBudgetExceeded` | ⚠️ parcial — usa Pydantic, sem loop de reparo |
 | **Web search (agent-driven)** | ✅ interface `WebSearcher` + `SearchWeb(ctx, llm, query, max)` — busca direta do código Go via Ollama, OpenAI, Anthropic, xAI, OrcaRouter | ❌ sem API de busca direta; exige ferramentas |
-| **Web search (model-driven)** | ✅ `WebSearchTool` com 7 provedores plugáveis (Wikipedia, LangSearch, Serpstack, DuckDuckGo, Google, Brave) | ⚠️ exige SerperDev ou ferramenta externa similar |
+| **Web search (model-driven)** | ✅ `WebSearchTool` com 6 provedores plugáveis (Wikipedia, LangSearch, Serpstack, DuckDuckGo, Google, Brave) | ⚠️ exige SerperDev ou ferramenta externa similar |
 | **Proteção SSRF** | ✅ bloqueia não-http(s), userinfo, loopback, IPs privados/CGNAT/multicast, link-local, não-especificados, aliases de metadata; prevenção de DNS rebinding via `net.LookupIP` (fail-closed) | ❌ sem filtragem de URLs em resultados de busca |
 | **Redação de segredos em logs** | ✅ `redactError`/`redactString` + `RedactHandler` opt-in para mensagens/attrs do `slog` | ❌ sem redação de logs |
 | **Logging estruturado** | ✅ `log/slog` — injete qualquer `*slog.Logger` com handler, nível e output customizados | ❌ módulo `logging` do Python, injeção de handler menos flexível |
@@ -869,7 +869,7 @@ Este port cobre o núcleo do CrewAI (agentes, tarefas, crews, processos, ferrame
 - **Fora do contrato** — pacotes `internal/`, código de exemplos e o texto de mensagens de log.
 - **Versão mínima do Go** — acompanha as duas releases do Go suportadas pelo time do Go. Subir o mínimo só acontece numa minor, com aviso no topo do CHANGELOG; não é quebra de API.
 
-`v1.0.0` congela a superfície da **v0.9.0**; não é um epic novo. Veja [CONTRIBUTING.pt-BR.md](CONTRIBUTING.pt-BR.md) para como isso vale em PRs e [SECURITY.md](SECURITY.md) para a janela de suporte.
+`v1.0.0` congela a superfície da **v0.9.0**; não é um epic novo. Veja [CONTRIBUTING.pt-BR.md](CONTRIBUTING.pt-BR.md) para como isso vale em PRs e [SECURITY.pt-BR.md](SECURITY.pt-BR.md) para a janela de suporte.
 
 ## Escopo da v1 (de propósito)
 
@@ -884,7 +884,7 @@ Isto é contrato documentado, não feature faltando. Não bloqueia `v1.0.0`. Rac
 - **MCP** — servidores são confiáveis; descriptions e resultados entram no contexto do modelo. Use `FilterTools`, allowlists de rede e least privilege.
 - **RAG / vector DB / OpenTelemetry** — fora do núcleo. RAG é padrão de docs/exemplo.
 
-Entregue no freeze da v1.0.0: **M5** `recall_memory` / `remember` (opt-in) e **A5** `Process=DAG` (alias de Sequential). Ainda adiado (pós-1.1, se houver demanda): stream parcial de tool-call, `unevaluated*`, defaults OAuth da xAI — ver [Plan/PLAN.deferred-backlog.pt-BR.md](Plan/PLAN.deferred-backlog.pt-BR.md).
+Entregue no freeze da v1.0.0: **M5** `recall_memory` / `remember` (opt-in) e **A5** `Process=DAG` (alias de Sequential). Ainda adiado (depois da v1.2, se houver demanda): stream parcial de tool-call, `unevaluated*`, defaults OAuth da xAI — ver [Plan/PLAN.deferred-backlog.pt-BR.md](Plan/PLAN.deferred-backlog.pt-BR.md).
 
 ## Contribuindo
 

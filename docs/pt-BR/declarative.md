@@ -47,4 +47,15 @@ Entradas de `context` são **name-first**, depois índice 0-based (número JSON
 ou string numérica). Depois do Build, `planWaves` rejeita ciclos
 (`ErrTaskDependencyCycle`).
 
+```json
+{
+  "agents": [{"name": "w", "role": "Writer", "llm": "echo"}],
+  "tasks": [
+    {"name": "draft", "description": "Rascunho", "agent": "w"},
+    {"name": "edit", "description": "Revisar", "agent": "w", "context": ["draft"]}
+  ],
+  "crew": {"process": "sequential"}
+}
+```
+
 Demo offline: `examples/declarative`.

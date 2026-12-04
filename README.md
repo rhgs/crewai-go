@@ -43,6 +43,7 @@
 - [MCP](#mcp-model-context-protocol)
 - [Flows](#flows)
 - [Progress & warnings](#progress--warnings)
+- [Inter-agent delegation](#inter-agent-delegation)
 - [Memory](#memory)
 - [Examples](#examples)
 - [Documentation](#documentation)
@@ -52,6 +53,7 @@
 - [v1 scope (by design)](#v1-scope-by-design)
 - [Contributing](#contributing)
 - [License](#license)
+- [Changelog](#changelog)
 
 ---
 
@@ -64,8 +66,8 @@
 - 📋 **Structured output** — tasks can require JSON validated against a JSON Schema, with a bounded repair loop.
 - 🛡️ **Guardrails** — code-enforced post-output validation that blocks publication of outputs violating business invariants.
 - 📌 **Facts & provenance** — first-class Fact type populated only by deterministic connector tools, never by the LLM, with full provenance metadata.
-- 🔧 **Native tool calling** — use provider-native function calling (OpenAI, Anthropic, Ollama, xAI, OrcaRouter) instead of text-based ReAct, with automatic fallback and full trace observability.
-- 🔎 **Web search** — agent-driven search via the `WebSearcher` interface (Ollama, OpenAI, Anthropic, xAI, OrcaRouter) or model-driven search via `WebSearchTool` with 7 providers (Wikipedia, LangSearch, Serpstack, DuckDuckGo, Google, Brave). SSRF-protected.
+- 🔧 **Native tool calling** — use provider-native function calling (OpenAI, Anthropic, Ollama, xAI, OrcaRouter) instead of text-based ReAct (opt-in via `Agent.ToolMode`), with full trace observability.
+- 🔎 **Web search** — agent-driven search via the `WebSearcher` interface (Ollama, OpenAI, Anthropic, xAI, OrcaRouter) or model-driven search via `WebSearchTool` with 6 providers (Wikipedia, LangSearch, Serpstack, DuckDuckGo, Google, Brave). SSRF-protected.
 - 📝 **Structured logging via `log/slog`** — inject a custom `*slog.Logger` on `Crew` and `Agent`, with backward-compatible `Verbose` fallback.
 - ⚡ **Async waves (v0.6)** — independent `Task.Async` tasks overlap under
   Sequential/Hierarchical; `Task.Context` is the DAG; **declaration-order fold
@@ -275,7 +277,7 @@ The agent uses tools via the **ReAct** protocol (`Thought → Action → Action 
 
 ## Native tool calling
 
-For providers that support native function calling (OpenAI, Anthropic, Ollama), set `Agent.ToolMode` to use the provider's built-in tool calling instead of text-based ReAct:
+For providers that support native function calling (OpenAI, Anthropic, Ollama, xAI, OrcaRouter; also `llm/mock` for tests), set `Agent.ToolMode` to use the provider's built-in tool calling instead of text-based ReAct:
 
 ```go
 llm := ollama.New("llama3.2")
@@ -297,7 +299,7 @@ for _, trace := range out.TasksOutput[0].ToolTraces {
 }
 ```
 
-When `ToolMode` is `"native"` but the LLM does not implement `ToolCallingLLM`, the executor returns `ErrNativeToolsUnsupported`. The default (`""` or `"react"`) uses the existing ReAct loop — no changes to existing code. Details in [`docs/tools.md`](docs/tools.md).
+When `ToolMode` is `"native"` but the LLM does not implement `ToolCallingLLM`, the executor returns `ErrNativeToolsUnsupported`. The default (`""` or `"react"`) uses the existing ReAct loop — no changes to existing code. Details in [`docs/tools.md`](docs/tools.md#native-tool-calling).
 
 ## Web search
 
@@ -343,18 +345,18 @@ search := tools.NewWebSearch(nil)
 
 // LangSearch (100% free, semantic summaries) — general web search.
 // Get a free key at https://langsearch.com
-search := tools.NewWebSearch(tools.NewLangSearch("LANGSEARCH_API_KEY"))
+search := tools.NewWebSearch(tools.NewLangSearch("")) // reads LANGSEARCH_API_KEY
 
 // Serpstack (1000 free searches/month) — Google SERP data.
-search := tools.NewWebSearch(tools.NewSerpstack("SERPSTACK_API_KEY"))
+search := tools.NewWebSearch(tools.NewSerpstack("")) // reads SERPSTACK_API_KEY
 
 // Google Custom Search (requires API key + CSE ID).
-search := tools.NewWebSearch(tools.NewGoogleSearch("GOOGLE_API_KEY", "GOOGLE_CSE_ID"))
+search := tools.NewWebSearch(tools.NewGoogleSearch("", "")) // reads GOOGLE_API_KEY / GOOGLE_CSE_ID
 
 // Brave Search (requires API key).
-search := tools.NewWebSearch(tools.NewBraveSearch("BRAVE_API_KEY"))
+search := tools.NewWebSearch(tools.NewBraveSearch("")) // reads BRAVE_API_KEY
 
-// DuckDuckGo (no key, but may be blocked by captcha).
+// DuckDuckGo — deprecated (often blocked by captcha); prefer Wikipedia or Brave.
 search := tools.NewWebSearch(tools.NewDuckDuckGoSearch())
 
 agent.WithTools(search)
@@ -383,7 +385,7 @@ If no logger is injected, `Kickoff` creates a text-format logger on stderr. The 
 
 | `Verbose` | Default level | Effect                                                  |
 |-----------|---------------|---------------------------------------------------------|
-| `false`   | `LevelError`  | Only warnings and errors (matches legacy nop behavior). |
+| `false`   | `LevelError`  | Only errors (matches legacy nop behavior).              |
 | `true`    | `LevelDebug`  | Everything: debug, info, warn, error.                   |
 
 When `WithLogger` is used, the injected logger is used as-is — the caller controls the level and handler.
@@ -421,31 +423,7 @@ Subpackages (`llm/*`, `tools/*`) do not log internally — they return errors th
 
 `WithLogger` is **not concurrent-safe**. Set the logger before calling `Kickoff`/`Execute` and do not mutate it concurrently. Multiple sequential calls to `WithLogger` are idempotent — the last call wins.
 
-```go
-log := slog.New(slog.NewJSONHandler(os.Stdout, &slog.HandlerOptions{
-    Level: slog.LevelDebug,
-}))
-
-crew := crewai.NewCrew(agents, tasks).WithLogger(log)
-agent := crewai.NewAgent("a", "g", "b", llm).WithLogger(log)
-```
-
-If no logger is injected, `Kickoff` creates a text-format logger on stderr. The default level depends on `Crew.Verbose`:
-
-| `Verbose` | Default level | Effect                                                  |
-|-----------|---------------|---------------------------------------------------------|
-| `false`   | `LevelError`  | Only warnings and errors (matches legacy nop behavior). |
-| `true`    | `LevelDebug`  | Everything: debug, info, warn, error.                   |
-
-When `WithLogger` is used, the injected logger is used as-is — the caller controls the level and handler. `Agent.Execute` (standalone, without a crew) falls back to `slog.Default()` unless `Agent.WithLogger` is set.
-
-Example log line (JSON handler):
-
-```json
-{"time":"...","level":"INFO","msg":"agent thought","agent":"Poet","output":"Final Answer: ..."}
-```
-
-Subpackages (`llm/*`, `tools/*`) do not log internally — they return errors that the executor logs at the appropriate level.
+`Agent.Execute` (standalone, without a crew) falls back to `slog.Default()` unless `Agent.WithLogger` is set.
 
 ## Processes: Sequential, Hierarchical, and Staged
 
@@ -771,7 +749,7 @@ go run ./examples/xai_oauth
 | MCP | [EN](docs/en/mcp.md) | [PT](docs/pt-BR/mcp.md) |
 | Decision log | [EN](Plan/DECISIONS.md) | [PT](Plan/DECISIONS.pt-BR.md) |
 | Plan / Roadmap | [EN](Plan/PLAN.md) | [PT](Plan/PLAN.pt-BR.md) |
-| Security policy | [EN](SECURITY.md) | — |
+| Security policy | [EN](SECURITY.md) | [PT](SECURITY.pt-BR.md) |
 
 ### What's new in v1.2.0
 
@@ -821,7 +799,7 @@ API freeze of the v0.9.0 surface. **v1.x is additive** — breaking changes requ
 
 **Also in v0.3.0**: native tool calling, web search, structured logging via `log/slog`, secret redaction.
 
-See the [CHANGELOG](CHANGELOG.md) for the full list of changes and the [v1.0.0 release](https://github.com/rhgs/crewai-go/releases/tag/v1.0.0) for details.
+See the [CHANGELOG](CHANGELOG.md) for the full list of changes and the [v1.2.0 release](https://github.com/rhgs/crewai-go/releases/tag/v1.2.0) for details.
 
 
 ## Tests
@@ -861,12 +839,11 @@ Tests are **hermetic**: they use the `mock` LLM and `httptest`, with no real net
 | **Async waves under Sequential/Hierarchical** | ✅ `Task.Async` + DAG via `Task.Context`; declaration-order fold; worker cap default 8 | ⚠️ async exists via asyncio / event loops, not as a first-class wave scheduler with barrier fold |
 | **Pluggable long-term memory (stdlib)** | ✅ `MemoryStore` + JSONL `FileStore` + optional cosine embeddings; zero extra deps | ⚠️ typically needs Chroma/external vector stores |
 | **Agentic loop** | ✅ opt-in Plan-Execute-Evaluate-Refine with independent evaluator and bounded refinements | ⚠️ agentic workflows exist, but not as a first-class Plan-Execute-Evaluate-Refine loop with score threshold |
-| **Native tool calling with fallback** | ✅ `Agent.ToolMode` auto-falls back to ReAct if provider doesn't support `ToolCallingLLM` | ❌ no automatic fallback; requires compatible provider |
-| **Facts & provenance** | ✅ first-class `Fact` type with `source_org`, `source_url`, `payload_hash`, `collection_time` — populated only by deterministic tools, never by the LLM | ❌ no provenance tracking; LLM can hallucinate "facts" |
+| **Facts & provenance** | ✅ first-class `Fact` type with `source_org`, `source_url`, `payload_hash`, `collected_at` — populated only by deterministic tools, never by the LLM | ❌ no provenance tracking; LLM can hallucinate "facts" |
 | **Guardrails** | ✅ crew-level (`Crew.Guardrails`) + task-level (`Task.Guardrail`) post-output validation that blocks publication of invalid outputs | ❌ no built-in post-output validation hooks |
 | **Structured output with repair loop** | ✅ JSON Schema validation with bounded repair loop (`RepairMax`, default 2) and `ErrRepairBudgetExceeded` | ⚠️ partial — uses Pydantic, no repair loop |
 | **Web search (agent-driven)** | ✅ `WebSearcher` interface + `SearchWeb(ctx, llm, query, max)` — direct search from Go code via Ollama, OpenAI, Anthropic, xAI, OrcaRouter | ❌ no direct search API; requires tools |
-| **Web search (model-driven)** | ✅ `WebSearchTool` with 7 pluggable providers (Wikipedia, LangSearch, Serpstack, DuckDuckGo, Google, Brave) | ⚠️ requires SerperDev or similar external tool integration |
+| **Web search (model-driven)** | ✅ `WebSearchTool` with 6 pluggable providers (Wikipedia, LangSearch, Serpstack, DuckDuckGo, Google, Brave) | ⚠️ requires SerperDev or similar external tool integration |
 | **SSRF protection** | ✅ blocks non-http(s), userinfo, loopback, private/CGNAT/multicast IPs, link-local, unspecified, metadata aliases; DNS rebinding prevention via `net.LookupIP` (fail-closed) | ❌ no URL filtering on search results |
 | **Secret redaction in logs** | ✅ `redactError`/`redactString` + opt-in `RedactHandler` for `slog` messages/attrs | ❌ no log redaction |
 | **Structured logging** | ✅ `log/slog` — inject any `*slog.Logger` with custom handler, level, and output | ❌ Python `logging` module, less flexible handler injection |
@@ -908,7 +885,7 @@ These are documented contracts, not missing features. They do not block `v1.0.0`
 - **MCP** — servers are trusted; tool descriptions and results enter the model context. Use `FilterTools`, network allowlists, and least privilege.
 - **RAG / vector DB / OpenTelemetry** — not in core. RAG is a docs/example pattern.
 
-Shipped with the v1.0.0 freeze: **M5** `recall_memory` / `remember` (opt-in) and **A5** `Process=DAG` (alias of Sequential). Still deferred (post-1.1, if demanded): partial tool-call streaming, `unevaluated*`, xAI OAuth defaults — see [Plan/PLAN.deferred-backlog.md](Plan/PLAN.deferred-backlog.md).
+Shipped with the v1.0.0 freeze: **M5** `recall_memory` / `remember` (opt-in) and **A5** `Process=DAG` (alias of Sequential). Still deferred (after v1.2, if demanded): partial tool-call streaming, `unevaluated*`, xAI OAuth defaults — see [Plan/PLAN.deferred-backlog.md](Plan/PLAN.deferred-backlog.md).
 
 ## Contributing
 
