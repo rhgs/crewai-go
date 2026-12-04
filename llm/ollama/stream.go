@@ -22,6 +22,18 @@ func (c *Client) CallStream(ctx context.Context, messages []crewai.Message) <-ch
 func (c *Client) runStream(ctx context.Context, messages []crewai.Message, ch chan<- crewai.StreamChunk) {
 	defer close(ch)
 
+	// Counts arrive on the final done:true object. Reported once, before
+	// Done or on any other exit (defer runs before close(ch)).
+	var counts wireCounts
+	reported := false
+	report := func() {
+		if !reported {
+			reported = true
+			crewai.ReportUsage(ctx, counts.toUsage())
+		}
+	}
+	defer report()
+
 	sendErr := func(err error) {
 		select {
 		case <-ctx.Done():
@@ -106,6 +118,8 @@ func (c *Client) runStream(ctx context.Context, messages []crewai.Message, ch ch
 		}
 		if parsed.Done {
 			sawDone = true
+			counts = parsed.wireCounts
+			report()
 			select {
 			case <-ctx.Done():
 			case ch <- crewai.StreamChunk{Done: true}:

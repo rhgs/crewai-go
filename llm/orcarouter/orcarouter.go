@@ -68,6 +68,12 @@ func WithTemperature(t float64) Option {
 	return func(c *config) { c.extra = append(c.extra, openai.WithTemperature(t)) }
 }
 
+// WithStreamUsage controls whether CallStream asks for token usage
+// (stream_options.include_usage, default true). See openai.WithStreamUsage.
+func WithStreamUsage(enabled bool) Option {
+	return func(c *config) { c.extra = append(c.extra, openai.WithStreamUsage(enabled)) }
+}
+
 // WithHTTPClient injects a custom *http.Client (timeouts, proxy, etc.).
 func WithHTTPClient(h *http.Client) Option {
 	return func(c *config) { c.extra = append(c.extra, openai.WithHTTPClient(h)) }

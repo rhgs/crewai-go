@@ -36,6 +36,8 @@ type Client struct {
 	httpClient  *http.Client
 	headers     map[string]string
 	extraBody   map[string]any
+	// noStreamUsage disables stream_options.include_usage (D-U7).
+	noStreamUsage bool
 }
 
 // Option configures the Client.
@@ -44,6 +46,14 @@ type Option func(*Client)
 // WithBaseURL sets an alternative base URL (e.g. "http://localhost:11434/v1"
 // for Ollama). Do not include a trailing slash.
 func WithBaseURL(url string) Option { return func(c *Client) { c.baseURL = url } }
+
+// WithStreamUsage controls whether CallStream asks for token usage with
+// stream_options: {"include_usage": true} (default true, D-U7). Turn it off
+// for OpenAI-compatible gateways that reject stream_options; streamed calls
+// then report no usage.
+func WithStreamUsage(enabled bool) Option {
+	return func(c *Client) { c.noStreamUsage = !enabled }
+}
 
 // WithTemperature adjusts the sampling temperature.
 func WithTemperature(t float64) Option { return func(c *Client) { c.temperature = t } }

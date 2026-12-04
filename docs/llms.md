@@ -401,12 +401,18 @@ Built-in providers report automatically:
 
 | Provider | `Call` / `CallWithTools` / `WebSearch` | `CallStream` |
 |---|---|---|
-| `llm/openai` (and `xai`, `orcarouter`) | `prompt_tokens`, `completion_tokens`, `cached_tokens`, `reasoning_tokens` | next release |
-| `llm/anthropic` | `input_tokens` (+ cache reads), `output_tokens`, cache reads/writes | next release |
-| `llm/ollama` | `prompt_eval_count`, `eval_count` (`WebSearch` does not use the model) | next release |
+| `llm/openai` (and `xai`, `orcarouter`) | `prompt_tokens`, `completion_tokens`, `cached_tokens`, `reasoning_tokens` | final usage chunk via `stream_options.include_usage` |
+| `llm/anthropic` | `input_tokens` (+ cache reads), `output_tokens`, cache reads/writes | `message_start` + `message_delta` |
+| `llm/ollama` | `prompt_eval_count`, `eval_count` (`WebSearch` does not use the model) | final `done: true` object |
 
 Anthropic's `input_tokens` excludes cached tokens; crewai-go adds cache reads
 back so that `InputTokens` means the same across providers.
+
+Streamed usage is reported **before** the `Done` chunk, so a reader that stops
+at `Done` already sees it. Streams that end early report whatever was received.
+For OpenAI-compatible gateways that reject `stream_options`, turn it off with
+`openai.WithStreamUsage(false)` (or `orcarouter.WithStreamUsage(false)`);
+streamed calls then report no usage.
 
 ## Streaming
 
