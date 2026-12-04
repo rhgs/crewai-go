@@ -17,6 +17,14 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   `Content-Type` cannot be overridden; core protocol keys in extras are
   ignored. Example: `examples/orcarouter`.
 
+### Changed
+
+- **Toolchain**: `go.mod` now pins `toolchain go1.26.11` (was `go1.24.9`);
+  the `go 1.24` language directive is unchanged, so consumers are not
+  affected. The pre-commit hook runs `govulncheck` on `go1.26.11` (was the
+  EOL `go1.25.13`) and fails clearly when that toolchain is unavailable.
+  CI tests `1.24.x` and `1.26.x` with `GOTOOLCHAIN=local`.
+
 ## [v1.0.0] — 2026-09-22
 
 ### Added

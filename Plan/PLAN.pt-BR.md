@@ -205,10 +205,12 @@ sugerida (maior impacto / menor esforço primeiro):
     Badges de teste adicionados ao README EN/PT.
   - [x] Tag `v0.1.0` — **publicada (2026-08-04)** com CHANGELOG bilíngue.
   - [x] **Pin de toolchain para CVEs da stdlib** — `go.mod` declara
-    `toolchain go1.24.9` (linguagem `go 1.24`). CI permanece em `1.24.x`.
-    SDK local 1.24.4 ainda compila com `GOTOOLCHAIN=auto` baixando a
-    toolchain pinada quando necessário. Reexecutar `govulncheck` após
-    upgrade do SDK local.
+    `toolchain go1.26.11` (linguagem continua `go 1.24`). A matriz do CI
+    roda `1.24.x` (mínimo declarado) e `1.26.x` com `GOTOOLCHAIN=local`,
+    para cada job testar de fato a própria versão. O hook de pre-commit
+    roda o `govulncheck` fixado em `go1.26.11`. **2026-12-04:** saída das
+    linhas EOL 1.24/1.25 — ver `Plan/PLAN.go-upgrade.pt-BR.md` (Fases 1–3,
+    opção A).
 - [x] **Confirmar module path** (`github.com/rodolphosa/crewai-go` → destino
   final) e atualizar import paths nos exemplos/docs. **Resolvido (2026-08-04).**
 - [x] **Documentar o `go vet` e `-race` no CI** (testes já usam concorrência).
@@ -237,7 +239,9 @@ falsos positivos sem supressão para não mascarar findings reais no futuro.
 Scans em Go 1.24.4 reportaram várias issues na stdlib (crypto/tls, crypto/x509,
 etc.) nos caminhos TLS de providers/MCP. **Mitigação (higiene v0.5.0):**
 `toolchain go1.24.9` no `go.mod`; CI usa `1.24.x`. Sem vuln no código da
-aplicação. Re-scan após upgrades do SDK local.
+aplicação. Re-scan após upgrades do SDK local. **Substituído
+(2026-12-04):** toolchain `go1.26.11`, `govulncheck` limpo — ver
+`Plan/PLAN.go-upgrade.pt-BR.md`.
 
 ### Code review manual — pontos de atenção
 
