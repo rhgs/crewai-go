@@ -87,6 +87,7 @@
 - 🔌 **MCP** — conecte a servidores Model Context Protocol e exponha as tools como `crewai.Tool` (schema preservado).
 - 📡 **Progresso e warnings** — callbacks `WithProgress` em tempo real e warnings não-fatais por tarefa.
 - 🌊 **Streaming** — `StreamingLLM` opcional + `Crew.WithStream` para deltas de tokens da resposta final (ReAct/native sem tools); demux Task/Agent em waves Async.
+- 🧮 **Uso de tokens** — tokens reportados pelo provider (entrada, saída, cache, reasoning) por tarefa, agente e crew em todo caminho de chamada, inclusive streaming.
 - 🔀 **Flows** — runner event-driven tipado `Flow[S]` (`Start` / `Listen` / `Router`) que compõe crews como steps sem substituir Sequential/Hierarchical/Staged.
 - 📊 **Eventos de lifecycle** — `WithEvents` / `CrewEvent` telemetria de metadados (llm_call, turns ReAct, repairs) junto com Progress.
 - ✅ **Testável** — LLM mock incluído; ~90% de cobertura no núcleo.
@@ -748,7 +749,18 @@ go run ./examples/xai_oauth
 | Plano / Roadmap | [PT](Plan/PLAN.pt-BR.md) | [EN](Plan/PLAN.md) |
 | Politica de seguranca | — | [EN](SECURITY.md) |
 
-### Novidades da v1.1.0
+### Novidades da v1.2.0
+
+Release aditiva sobre o contrato v1. Exige Go 1.26+ (sem mudança desde a v1.1.0).
+
+| Recurso | Descrição | Docs (PT) | Docs (EN) |
+|---------|-----------|-----------|-----------|
+| **Uso de tokens** | `CrewOutput.Usage`, `UsageByAgent`, `TaskOutput.Usage`, `FlowResult.Usage`: tokens de entrada, saída, cache e reasoning reportados pelo provider em todo caminho de chamada (ReAct, tools nativas, reparos, avaliador do loop, gerente, delegação, streaming). | [docs/pt-BR/crews.md](docs/pt-BR/crews.md#uso-de-tokens) | [docs/crews.md](docs/crews.md#token-usage) |
+| **`ReportUsage`** | Uma chamada para LLMs próprios; nenhuma interface muda. `ContextWithUsage` + `UsageCollector` observam o uso fora do `Kickoff`. | [docs/pt-BR/llms.md](docs/pt-BR/llms.md#uso-de-tokens) | [docs/llms.md](docs/llms.md#token-usage) |
+| **Providers** | OpenAI / xAI / OrcaRouter, Anthropic (com cache) e Ollama reportam em `Call`, `CallWithTools`, `WebSearch` e `CallStream`. Requisições de streaming da OpenAI enviam `stream_options.include_usage` (`WithStreamUsage(false)` para desligar). | [docs/pt-BR/llms.md](docs/pt-BR/llms.md#uso-de-tokens) | [docs/llms.md](docs/llms.md#token-usage) |
+| **Exemplo** | `examples/usage` (offline). | [examples/](examples/) | [examples/](examples/) |
+
+#### Antes, na v1.1.0
 
 Release aditiva sobre o contrato v1. **Exige Go 1.26+** (Go 1.24/1.25 já saíram do suporte; fique na `v1.0.0` se não puder atualizar o Go).
 

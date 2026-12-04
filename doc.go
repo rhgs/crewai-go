@@ -78,6 +78,20 @@
 //
 //	crew.WithStream(func(c crewai.StreamChunk) { fmt.Print(c.Delta) })
 //
+// # Token usage
+//
+// Providers report what they were billed with ReportUsage on the ctx they
+// receive; Kickoff attaches collectors per call, task, agent and crew, so
+// every call path is counted. Results: CrewOutput.Usage, UsageByAgent,
+// TaskOutput.Usage, FlowResult.Usage, TaskTraceRecord.Usage, and usage
+// attributes on llm_call_completed events. Built-in providers report on
+// Call, CallWithTools, WebSearch and CallStream. Custom LLMs call
+// ReportUsage themselves; attach a UsageCollector with ContextWithUsage to
+// observe usage outside Kickoff. See docs/llms.md and examples/usage.
+//
+//	out, _ := crew.Kickoff(ctx, nil)
+//	fmt.Println(out.Usage.TotalTokens(), out.UsageByAgent["Researcher"].InputTokens)
+//
 // # Lifecycle events
 //
 // Crew.WithEvents delivers metadata-only CrewEvent records (kickoff, task,

@@ -2,7 +2,7 @@
 
 > **Languages:** **English** (current) · [Português](PLAN.usage.pt-BR.md)
 
-> **Status:** In progress. PR 1 (core) merged in #61; PR 2 (providers, non-stream) merged in #62; PR 3 (streaming) in review. Target: **v1.2.0** (additive).
+> **Status:** **Shipped in v1.2.0** (2026-12-04): PR 1 core #61, PR 2 providers #62, PR 3 streaming #63, PR 4 docs + release. Open spike (§9.2: gateways accepting `stream_options`) is covered by the `WithStreamUsage(false)` opt-out.
 > **Decisions:** D-U1–D-U10 proposed (§9) — confirm before Phase 1 code.
 > **Related:** `llm.go` (`LLM`), `stream.go` (`ContextWithStream` pattern, D-S3), `event.go` (`EventLLMCallCompleted`), `executor.go` / `structured.go` / `loop.go` / `toolcall.go` / `crew.go` (call sites), `trace.go` (`TaskTraceRecord`), providers under `llm/*`.
 > **Upstream reference:** CrewAI Python exposes `token_usage` / `usage_metrics` on agent and crew results, aggregated across all LLM calls including Anthropic cache tokens (releases 1.15.x, 2026).
