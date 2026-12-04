@@ -192,7 +192,7 @@ For providers that do not honour the JSON-Schema `format` parameter
 (notably **Ollama Cloud**), the more reliable path is to declare a
 synthetic tool whose parameters are the schema itself and force the
 model to call it. The arguments the model passes come back pre-parsed
-by every `ToolCallingLLM` implementation in `llm/openai.go`, `llm/ollama.go`,
+by every `ToolCallingLLM` implementation in `llm/openai`, `llm/ollama`,
 etc. — they arrive as `json.RawMessage`, not as a string.
 
 ```go

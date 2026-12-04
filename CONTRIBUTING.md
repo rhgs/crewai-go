@@ -24,7 +24,7 @@ Please open an issue before large design changes so we can align on scope.
 
 Requirements:
 
-- Go **1.24+**
+- Go **1.26+**
 - `git`
 
 ```bash

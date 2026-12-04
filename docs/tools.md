@@ -326,6 +326,16 @@ Request Forgery) protection before being presented to the agent:
 - **Fail-closed**: if DNS resolution fails or the host is empty, the URL
   is blocked by default.
 
+### WebSearcher vs WebSearchTool
+
+| Feature               | `WebSearcher` (LLM)         | `WebSearchTool` (Tool)              |
+|-----------------------|-----------------------------|-------------------------------------|
+| Who decides to search | Go code (agent-driven)      | The LLM decides (via ReAct)         |
+| Consumes tokens       | Depends on the provider     | No (only the provider API)          |
+| Providers             | Ollama, OpenAI, Anthropic, xAI, OrcaRouter | Wikipedia, LangSearch, Serpstack, DuckDuckGo, Google, Brave |
+| FactSource            | No                          | Yes                                 |
+| Use                   | Direct search from Go       | Tool in the ReAct loop              |
+
 ## Logging
 
 Tools log via `*log/slog`. Two logs can leak sensitive content:

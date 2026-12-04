@@ -24,7 +24,7 @@ Abra uma issue antes de mudancas grandes de design para alinharmos o escopo.
 
 Requisitos:
 
-- Go **1.24+**
+- Go **1.26+**
 - `git`
 
 ```bash

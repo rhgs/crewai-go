@@ -59,6 +59,28 @@ openai.New("llama-3.1-70b-versatile",
 	openai.WithAPIKey(os.Getenv("GROQ_API_KEY")))
 ```
 
+### Gateway hooks
+
+Gateways in front of the OpenAI API often need extra headers or body fields:
+
+```go
+llm := openai.New("gpt-4o",
+	openai.WithHeader("X-Title", "my-crew"),
+	openai.WithHeaders(map[string]string{"X-Team": "research"}),
+	openai.WithExtraBody(map[string]any{"user": "crew-42"}),
+)
+```
+
+- Header keys are canonicalized (`http.CanonicalHeaderKey`): `x-team` and
+  `X-Team` are the same header, and the later option wins.
+- `Authorization` and `Content-Type` cannot be overridden. `CallStream` always
+  sends `Accept: text/event-stream`.
+- `WithExtraBody` merges top-level JSON fields. Protocol keys (`model`,
+  `messages`, `temperature`, `tools`, `tool_choice`, `stream`,
+  `stream_options`, `max_tokens`, `max_completion_tokens`, `response_format`,
+  `web_search_options`, `system`, `input`) are reserved and ignored. Numbers
+  in the request are preserved exactly.
+
 ## Anthropic (Claude)
 
 ```go
@@ -174,7 +196,9 @@ llm := orcarouter.NewAuto(
 
 - Fallback chains accept at most 5 models (extras are truncated) and apply only
   before the first streamed byte.
-- `WithSessionID` sends `X-OrcaRouter-Session-Id`.
+- `WithSessionID` sends `X-OrcaRouter-Session-Id` and always wins over any
+  casing of that header passed to `WithHeaders`.
+- Other options: `WithAPIKey`, `WithBaseURL`, `WithHTTPClient`, `WithHeaders`.
 - Tool calling, streaming and `WebSearch` (with a search-capable model) use the
   same OpenAI wire format.
 
@@ -272,6 +296,7 @@ If the LLM does not implement `WebSearcher`, `SearchWeb` returns
 | **OpenAI** (`llm/openai`) | Uses the `web_search_options` field (NOT the `tools` field) in the Chat Completions API. Requires a **search-capable model** such as `gpt-4o-search-preview` or `gpt-5-search-api`. The model is invoked, so this **consumes tokens**. Results are extracted from `url_citation` annotations. |
 | **Anthropic** (`llm/anthropic`) | Uses the `web_search_20250305` **server tool** in a messages request. The model searches and returns `web_search_tool_result` content blocks containing `web_search_result` objects. Consumes tokens. |
 | **xAI** (`llm/xai`) | Delegates to the underlying OpenAI-compatible client (same `web_search_options` wire format). Requires a search-capable model. |
+| **OrcaRouter** (`llm/orcarouter`) | Delegates to the underlying OpenAI-compatible client (same `web_search_options` wire format). Requires a search-capable model. |
 
 > ⚠️ OpenAI and Anthropic web search **consume tokens** because the model is
 > involved in the search. For high-volume search, consider using the
@@ -357,7 +382,8 @@ crew := crewai.NewCrew(agents, tasks).WithStream(func(c crewai.StreamChunk) {
 ```
 
 - **`StreamingLLM`** is optional (type assert), like `ToolCallingLLM`. First-party
-  providers (`llm/openai`, `ollama`, `anthropic`, `xai`) and `llm/mock` implement it.
+  providers (`llm/openai`, `ollama`, `anthropic`, `xai`, `orcarouter`) and `llm/mock`
+  implement it.
 - **`Crew.WithStream` / `ContextWithStream`** attach the sink; when the sink is
   nil the executor always uses plain `Call` (no extra goroutines).
 - Non-streaming LLMs still work: the full completion is emitted as one

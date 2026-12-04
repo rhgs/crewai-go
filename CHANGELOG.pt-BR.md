@@ -1,9 +1,21 @@
 # Changelog
 
+> **Languages:** [English](CHANGELOG.md) · **Português** (atual)
+
 Todas as mudancas relevantes no **crewai-go** sao documentadas aqui. Este projeto
 segue o [Versionamento Semantico](https://semver.org/lang/pt-BR/).
 
 ## [Unreleased]
+
+## [v1.1.0] — 2026-12-04
+
+### ⚠️ Versão mínima do Go
+
+- **Agora é preciso Go 1.26+** (`go 1.26` no `go.mod`, antes `go 1.24`). Go 1.24
+  e 1.25 não recebem mais correções de segurança do time do Go. Se você ainda
+  usa uma delas, fique na `v1.0.0` até atualizar o Go. A API exportada não
+  muda: é um corte de janela de suporte, não uma quebra de API (ver README
+  [Compatibilidade](README.pt-BR.md#compatibilidade)).
 
 ### Adicionado
 
@@ -15,16 +27,29 @@ segue o [Versionamento Semantico](https://semver.org/lang/pt-BR/).
 - **Hooks de gateway no `llm/openai`**: `WithHeader`/`WithHeaders` (headers
   estáticos) e `WithExtraBody` (campos específicos de gateway no corpo).
   `Authorization` e `Content-Type` não podem ser sobrescritos; chaves de
-  protocolo nos extras são ignoradas. Exemplo: `examples/orcarouter`.
+  protocolo nos extras são ignoradas. As chaves de header são canonicalizadas
+  (`x-foo` e `X-Foo` são o mesmo header; a opção mais recente vence), o
+  `CallStream` sempre envia `Accept: text/event-stream` e o merge dos extras
+  preserva os números exatamente. `WithSessionID` sempre vence qualquer
+  grafia de `X-OrcaRouter-Session-Id` passada em `WithHeaders`;
+  `WithFallbackModels` mantém no máximo 5 modelos. Exemplo:
+  `examples/orcarouter`. Guia: `docs/pt-BR/llms.md`.
 
 ### Alterado
 
-- **Toolchain**: o `go.mod` agora fixa `toolchain go1.26.11` (antes
-  `go1.24.9`); a diretiva de linguagem `go 1.24` não muda, então quem
-  consome o módulo não é afetado. O hook de pre-commit roda o
-  `govulncheck` na `go1.26.11` (antes a EOL `go1.25.13`) e falha com
-  mensagem clara quando esse toolchain não está disponível. O CI testa
-  `1.24.x` e `1.26.x` com `GOTOOLCHAIN=local`.
+- **Toolchain**: o `go.mod` fixa `toolchain go1.26.11` (antes `go1.24.9`). O
+  hook de pre-commit roda o `govulncheck` na `go1.26.11` (antes a EOL
+  `go1.25.13`) e falha com mensagem clara quando esse toolchain não está
+  disponível.
+- **CI** testa as duas linhas suportadas do Go, `1.26.x` e `1.27.x`, com
+  `GOTOOLCHAIN=local`, para cada job rodar o Go que instalou.
+
+### Documentação
+
+- OrcaRouter incluído nas listas de WebSearcher, StreamingLLM e native tool
+  calling; nova seção "Hooks de gateway" em `docs/pt-BR/llms.md`; tabela
+  "WebSearcher vs WebSearchTool" portada para `docs/tools.md`; correções de
+  links e âncoras entre EN e pt-BR.
 
 ## [v1.0.0] — 2026-09-22
 
@@ -602,7 +627,8 @@ Primeira release pública: um port idiomático do núcleo do framework CrewAI pa
   chamadas entre agentes em tempo de execução), sem streaming, memória apenas em
   processo, sem function calling nativo. Veja `Plan/PLAN.md` para o roadmap completo.
 
-[Unreleased]: https://github.com/rhgs/crewai-go/compare/v1.0.0...HEAD
+[Unreleased]: https://github.com/rhgs/crewai-go/compare/v1.1.0...HEAD
+[v1.1.0]: https://github.com/rhgs/crewai-go/compare/v1.0.0...v1.1.0
 [v1.0.0]: https://github.com/rhgs/crewai-go/compare/v0.9.0...v1.0.0
 [v0.9.0]: https://github.com/rhgs/crewai-go/compare/v0.8.0...v0.9.0
 [v0.8.0]: https://github.com/rhgs/crewai-go/compare/v0.7.0...v0.8.0

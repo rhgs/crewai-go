@@ -16,14 +16,13 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        # 1.24.x = declared minimum (`go 1.24` in go.mod); 1.26.x = supported
-        # line with the stdlib fixes (toolchain pin). Not a security gate:
-        # govulncheck runs in the pre-commit hook, not in CI.
-        go-version: ['1.24.x', '1.26.x']
+        # The two supported Go lines. 1.26.x = declared minimum (`go 1.26` in
+        # go.mod); 1.27.x = current release. Not a security gate: govulncheck
+        # runs in the pre-commit hook (pinned to go1.26.11), not in CI.
+        go-version: ['1.26.x', '1.27.x']
     env:
-      # Without this, the `toolchain go1.26.11` line in go.mod makes the Go
-      # installed by setup-go switch itself to 1.26.11, and the 1.24.x job
-      # would never actually test Go 1.24.
+      # Each job must test the Go that setup-go installed, never switch to
+      # the `toolchain` line in go.mod.
       GOTOOLCHAIN: local
     steps:
       - name: Checkout

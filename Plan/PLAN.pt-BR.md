@@ -113,18 +113,19 @@ crewai (raiz)          Agent, Task, Crew, Process, Tool, Memory/MemoryStore/Memo
 - [x] Documentação: README + guias bilíngues + MCP + SECURITY + flows/rag/declarative/training; 27 exemplos.
 - [x] `go build`, `go vet` e `go test ./...` limpos.
 
-### Snapshot de maturidade (2026-09-22 — v1.0.0)
+### Snapshot de maturidade (2026-12-04 — v1.1.0)
 
 | Métrica | Valor |
 |---------|-------|
-| Última release | **v1.0.0** (2026-09-22) — freeze da API da v0.9.0 + M5 tools de memória + A5 `Process=DAG` (PR #56) |
+| Última release | **v1.1.0** (2026-12-04) — provedor OrcaRouter + hooks de gateway no `llm/openai` (PR #59); Go mínimo 1.26 |
+| Release anterior | v1.0.0 (2026-09-22) — freeze da API da v0.9.0 + M5 tools de memória + A5 `Process=DAG` (PR #56) |
 | LOC Go (aprox.) | ~25k+ |
 | Dependências externas | 0 (stdlib) |
 | Cobertura — núcleo (`crewai`) | ~94% |
 | Cobertura — `mcp` / `tools` / `llm/*` / `internal/pathjail` | todos ≥ 90% |
-| Exemplos executáveis | 27 (+ espelhos pt-BR): +memory_tools |
+| Exemplos executáveis | 28 (+ espelhos pt-BR): +orcarouter |
 | Documentação | README + guias bilíngues + MCP + SECURITY + flows/rag/declarative/training |
-| CI | GitHub Actions (`gofmt`, `vet`, `test -race`) + CodeQL |
+| CI | GitHub Actions (`gofmt`, `vet`, `test -race`, cobertura ≥ 90%) em Go 1.26.x + 1.27.x + CodeQL |
 
 ### Compatibilidade v1 (freeze da superfície v0.9.0)
 
@@ -190,7 +191,7 @@ sugerida (maior impacto / menor esforço primeiro):
 - [x] **JSON Schema expandido** + `WithStrictSchema`.
 - [x] **`RedactHandler`**, jail OutputFile, single-flight do Kickoff.
 - [x] **Tool de delegação** `delegate_to_coworker` + `EnableDelegationTool`.
-- [x] Tags **v0.1.0 … v1.0.0**; docs bilíngues; CI + CodeQL.
+- [x] Tags **v0.1.0 … v1.1.0**; docs bilíngues; CI + CodeQL.
 
 ### P0 — Publicação e fundamentos
 
@@ -205,12 +206,11 @@ sugerida (maior impacto / menor esforço primeiro):
     Badges de teste adicionados ao README EN/PT.
   - [x] Tag `v0.1.0` — **publicada (2026-08-04)** com CHANGELOG bilíngue.
   - [x] **Pin de toolchain para CVEs da stdlib** — `go.mod` declara
-    `toolchain go1.26.11` (linguagem continua `go 1.24`). A matriz do CI
-    roda `1.24.x` (mínimo declarado) e `1.26.x` com `GOTOOLCHAIN=local`,
-    para cada job testar de fato a própria versão. O hook de pre-commit
-    roda o `govulncheck` fixado em `go1.26.11`. **2026-12-04:** saída das
-    linhas EOL 1.24/1.25 — ver `Plan/PLAN.go-upgrade.pt-BR.md` (Fases 1–3,
-    opção A).
+    `toolchain go1.26.11`, linguagem `go 1.26` (desde a v1.1.0). A matriz
+    do CI roda `1.26.x` e `1.27.x` com `GOTOOLCHAIN=local`, para cada job
+    testar de fato a própria versão. O hook de pre-commit roda o
+    `govulncheck` fixado em `go1.26.11`. **2026-12-04:** saída das linhas
+    EOL 1.24/1.25 — ver `Plan/PLAN.go-upgrade.pt-BR.md` (Fases 1–4).
 - [x] **Confirmar module path** (`github.com/rodolphosa/crewai-go` → destino
   final) e atualizar import paths nos exemplos/docs. **Resolvido (2026-08-04).**
 - [x] **Documentar o `go vet` e `-race` no CI** (testes já usam concorrência).

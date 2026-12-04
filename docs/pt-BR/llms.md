@@ -59,6 +59,28 @@ openai.New("llama-3.1-70b-versatile",
 	openai.WithAPIKey(os.Getenv("GROQ_API_KEY")))
 ```
 
+### Hooks de gateway
+
+Gateways na frente da API da OpenAI costumam exigir headers ou campos extras no corpo:
+
+```go
+llm := openai.New("gpt-4o",
+	openai.WithHeader("X-Title", "my-crew"),
+	openai.WithHeaders(map[string]string{"X-Team": "research"}),
+	openai.WithExtraBody(map[string]any{"user": "crew-42"}),
+)
+```
+
+- As chaves de header são canonicalizadas (`http.CanonicalHeaderKey`): `x-team`
+  e `X-Team` são o mesmo header, e a opção mais recente vence.
+- `Authorization` e `Content-Type` não podem ser sobrescritos. O `CallStream`
+  sempre envia `Accept: text/event-stream`.
+- `WithExtraBody` mescla campos JSON de nível superior. As chaves de protocolo
+  (`model`, `messages`, `temperature`, `tools`, `tool_choice`, `stream`,
+  `stream_options`, `max_tokens`, `max_completion_tokens`, `response_format`,
+  `web_search_options`, `system`, `input`) são reservadas e ignoradas. Os
+  números da requisição são preservados exatamente.
+
 ## Anthropic (Claude)
 
 ```go
@@ -173,7 +195,9 @@ llm := orcarouter.NewAuto(
 
 - Cadeias de fallback aceitam no máximo 5 modelos (o excedente é truncado) e
   valem apenas antes do primeiro byte do stream.
-- `WithSessionID` envia `X-OrcaRouter-Session-Id`.
+- `WithSessionID` envia `X-OrcaRouter-Session-Id` e sempre vence qualquer
+  grafia desse header passada em `WithHeaders`.
+- Outras opções: `WithAPIKey`, `WithBaseURL`, `WithHTTPClient`, `WithHeaders`.
 - Tool calling, streaming e `WebSearch` (com modelo que suporte busca) usam o
   mesmo formato wire da OpenAI.
 
@@ -257,6 +281,7 @@ decisão — apenas a API do provedor é chamada.
 | OpenAI    | `llm/openai`     | `web_search_options` (não `tools`) com modelos de busca |
 | Anthropic | `llm/anthropic`  | Ferramenta `web_search_20250305` (server tool)           |
 | xAI       | `llm/xai`         | Delega para o cliente OpenAI compatível                 |
+| OrcaRouter | `llm/orcarouter` | Delega para o cliente OpenAI compatível                 |
 
 > O Mock (`llm/mock`) também implementa `WebSearcher` para testes.
 
@@ -361,7 +386,8 @@ crew := crewai.NewCrew(agents, tasks).WithStream(func(c crewai.StreamChunk) {
 ```
 
 - **`StreamingLLM`** é opcional (type assert), como `ToolCallingLLM`. Providers
-  first-party (`llm/openai`, `ollama`, `anthropic`, `xai`) e `llm/mock` implementam.
+  first-party (`llm/openai`, `ollama`, `anthropic`, `xai`, `orcarouter`) e `llm/mock`
+  implementam.
 - **`Crew.WithStream` / `ContextWithStream`** anexam o sink; com sink nil o
   executor sempre usa `Call` puro (sem goroutines extras).
 - LLMs sem stream continuam válidos: a completion inteira vira um chunk

@@ -2,8 +2,9 @@
 
 > **Languages:** **English** (current) · [Português](PLAN.go-upgrade.pt-BR.md)
 
-> **Status:** Phases 1–3 implemented with option A (2026-12-04); Phase 4
-> (option B) pending for the next minor.
+> **Status:** Implemented. Phases 1–3 (option A) in PR #59; Phase 4
+> (option B, `go 1.26` minimum, CI on 1.26.x + 1.27.x) ships in v1.1.0
+> (2026-12-04). Option C (1.27) still waits on `govulncheck`.
 > **Scope:** Move the pinned toolchain, CI matrix and docs off the EOL Go
 > 1.24/1.25 lines onto a supported, CVE-free line, and decide whether to raise
 > the module's language version. No application code changes.

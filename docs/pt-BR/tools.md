@@ -277,7 +277,7 @@ Não construa um tool de "fetch URL" em cima sem a sua própria allowlist.
 |-----------------------|-----------------------------|-------------------------------------|
 | Quem decide a busca    | Código Go (agent-driven)    | O LLM decide (via ReAct)            |
 | Consome tokens        | Depende do provedor         | Não (apenas a API do provedor)      |
-| Provedores            | Ollama, OpenAI, Anthropic, xAI | Wikipedia, LangSearch, Serpstack, DuckDuckGo, Google, Brave |
+| Provedores            | Ollama, OpenAI, Anthropic, xAI, OrcaRouter | Wikipedia, LangSearch, Serpstack, DuckDuckGo, Google, Brave |
 | FactSource            | Não                         | Sim                                 |
 | Uso                   | Busca direta em Go          | Ferramenta no loop ReAct             |
 

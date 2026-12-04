@@ -64,7 +64,7 @@
 - 📋 **Structured output** — tasks can require JSON validated against a JSON Schema, with a bounded repair loop.
 - 🛡️ **Guardrails** — code-enforced post-output validation that blocks publication of outputs violating business invariants.
 - 📌 **Facts & provenance** — first-class Fact type populated only by deterministic connector tools, never by the LLM, with full provenance metadata.
-- 🔧 **Native tool calling** — use provider-native function calling (OpenAI, Anthropic, Ollama, OrcaRouter) instead of text-based ReAct, with automatic fallback and full trace observability.
+- 🔧 **Native tool calling** — use provider-native function calling (OpenAI, Anthropic, Ollama, xAI, OrcaRouter) instead of text-based ReAct, with automatic fallback and full trace observability.
 - 🔎 **Web search** — agent-driven search via the `WebSearcher` interface (Ollama, OpenAI, Anthropic, xAI, OrcaRouter) or model-driven search via `WebSearchTool` with 7 providers (Wikipedia, LangSearch, Serpstack, DuckDuckGo, Google, Brave). SSRF-protected.
 - 📝 **Structured logging via `log/slog`** — inject a custom `*slog.Logger` on `Crew` and `Agent`, with backward-compatible `Verbose` fallback.
 - ⚡ **Async waves (v0.6)** — independent `Task.Async` tasks overlap under
@@ -115,7 +115,7 @@
 
 ## Installation
 
-Requires **Go 1.24+**.
+Requires **Go 1.26+**.
 
 ```bash
 go get github.com/rhgs/crewai-go@latest
@@ -772,7 +772,18 @@ go run ./examples/xai_oauth
 | Plan / Roadmap | [EN](Plan/PLAN.md) | [PT](Plan/PLAN.pt-BR.md) |
 | Security policy | [EN](SECURITY.md) | — |
 
-### What's new in v1.0.0
+### What's new in v1.1.0
+
+Additive release on the v1 contract. **Requires Go 1.26+** (Go 1.24/1.25 are past end of support; stay on `v1.0.0` if you cannot upgrade Go).
+
+| Feature | Description | Docs (EN) | Docs (PT) |
+|---------|-------------|-----------|-----------|
+| **OrcaRouter provider** | `llm/orcarouter`: OpenAI-compatible gateway with `orcarouter/auto` routing, fallback chains (`WithFallbackModels`) and session affinity (`WithSessionID`). Tool calling, streaming and web search work unchanged. | [docs/llms.md](docs/llms.md#orcarouter-gateway) | [docs/pt-BR/llms.md](docs/pt-BR/llms.md#orcarouter-gateway) |
+| **Gateway hooks** | `llm/openai`: `WithHeader` / `WithHeaders` / `WithExtraBody` for any OpenAI-compatible gateway. `Authorization` and `Content-Type` stay protected. | [docs/llms.md](docs/llms.md#gateway-hooks) | [docs/pt-BR/llms.md](docs/pt-BR/llms.md#hooks-de-gateway) |
+| **Supported Go** | `go 1.26` minimum, toolchain `go1.26.11` (`govulncheck` clean); CI on 1.26.x and 1.27.x. | [CHANGELOG](CHANGELOG.md) | [CHANGELOG](CHANGELOG.pt-BR.md) |
+| **Example** | `examples/orcarouter`. | [examples/](examples/) | [examples/](examples/) |
+
+#### Previously in v1.0.0
 
 API freeze of the v0.9.0 surface. **v1.x is additive** — breaking changes require a `v2` module path. Not a new epic.
 
@@ -868,6 +879,7 @@ This port covers the CrewAI core (agents, tasks, crews, processes, tools, memory
 - **Bug fixes** — correcting behavior that already violated the documented contract is allowed in 1.x.
 - **No experimental API** — everything exported from `crewai`, `llm/*`, `tools`, and `mcp` is supported. Helpers such as `DelegationRoster`, `ContextWithAgentRole`, `ContextWithEvents`, and `ContextWithKickoffID` are part of that surface.
 - **Not covered** — `internal/` packages, example code, and log message wording.
+- **Minimum Go version** — tracks the two Go releases the Go team supports. Raising it happens only in a minor release, flagged at the top of the CHANGELOG; it is not an API break.
 
 `v1.0.0` freezes the **v0.9.0** surface; it is not a new epic. See [CONTRIBUTING.md](CONTRIBUTING.md) for how this applies to PRs and [SECURITY.md](SECURITY.md) for the support window.
 
@@ -884,7 +896,7 @@ These are documented contracts, not missing features. They do not block `v1.0.0`
 - **MCP** — servers are trusted; tool descriptions and results enter the model context. Use `FilterTools`, network allowlists, and least privilege.
 - **RAG / vector DB / OpenTelemetry** — not in core. RAG is a docs/example pattern.
 
-Shipped with this freeze: **M5** `recall_memory` / `remember` (opt-in) and **A5** `Process=DAG` (alias of Sequential). Still deferred (1.1+ if demanded): partial tool-call streaming, `unevaluated*`, xAI OAuth defaults — see [Plan/PLAN.deferred-backlog.md](Plan/PLAN.deferred-backlog.md).
+Shipped with the v1.0.0 freeze: **M5** `recall_memory` / `remember` (opt-in) and **A5** `Process=DAG` (alias of Sequential). Still deferred (post-1.1, if demanded): partial tool-call streaming, `unevaluated*`, xAI OAuth defaults — see [Plan/PLAN.deferred-backlog.md](Plan/PLAN.deferred-backlog.md).
 
 ## Contributing
 
