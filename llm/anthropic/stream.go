@@ -32,6 +32,19 @@ func (c *Client) CallStream(ctx context.Context, messages []crewai.Message) <-ch
 func (c *Client) runStream(ctx context.Context, messages []crewai.Message, ch chan<- crewai.StreamChunk) {
 	defer close(ch)
 
+	// Usage: message_start carries input (and cache) counts, message_delta
+	// the cumulative output count. Reported once, before Done or on any
+	// other exit (defer runs before close(ch)).
+	var usage wireUsage
+	reported := false
+	report := func() {
+		if !reported {
+			reported = true
+			crewai.ReportUsage(ctx, usage.toUsage())
+		}
+	}
+	defer report()
+
 	sendErr := func(err error) {
 		select {
 		case <-ctx.Done():
@@ -142,7 +155,24 @@ func (c *Client) runStream(ctx context.Context, messages []crewai.Message, ch ch
 				return
 			case ch <- crewai.StreamChunk{Delta: payload.Delta.Text}:
 			}
+		case "message_start":
+			var payload struct {
+				Message struct {
+					Usage *wireUsage `json:"usage"`
+				} `json:"message"`
+			}
+			if json.Unmarshal([]byte(data), &payload) == nil && payload.Message.Usage != nil {
+				usage.merge(payload.Message.Usage)
+			}
+		case "message_delta":
+			var payload struct {
+				Usage *wireUsage `json:"usage"`
+			}
+			if json.Unmarshal([]byte(data), &payload) == nil && payload.Usage != nil {
+				usage.merge(payload.Usage)
+			}
 		case "message_stop":
+			report()
 			select {
 			case <-ctx.Done():
 			case ch <- crewai.StreamChunk{Done: true}:
@@ -163,7 +193,7 @@ func (c *Client) runStream(ctx context.Context, messages []crewai.Message, ch ch
 			sendErr(fmt.Errorf("anthropic: API error: %s", msg))
 			return
 		default:
-			// message_start, content_block_start/stop, message_delta, ping — ignore
+			// content_block_start/stop, ping — ignore
 		}
 	}
 	if err := sc.Err(); err != nil {
@@ -182,6 +212,7 @@ func (c *Client) runStream(ctx context.Context, messages []crewai.Message, ch ch
 		return
 	}
 	if textLen > 0 {
+		report()
 		select {
 		case <-ctx.Done():
 		case ch <- crewai.StreamChunk{Done: true}:

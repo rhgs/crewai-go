@@ -19,6 +19,12 @@ type streamChatRequest struct {
 	Messages    []chatMessage `json:"messages"`
 	Temperature float64       `json:"temperature"`
 	Stream      bool          `json:"stream"`
+	// StreamOptions asks for a final usage chunk (D-U7).
+	StreamOptions *streamOptions `json:"stream_options,omitempty"`
+}
+
+type streamOptions struct {
+	IncludeUsage bool `json:"include_usage"`
 }
 
 // streamDelta is a partial OpenAI chat completion chunk.
@@ -29,6 +35,9 @@ type streamDelta struct {
 		} `json:"delta"`
 		FinishReason *string `json:"finish_reason"`
 	} `json:"choices"`
+	// Usage arrives on the final chunk (empty choices) when include_usage
+	// is set.
+	Usage *wireUsage `json:"usage"`
 	Error *struct {
 		Message string `json:"message"`
 		Type    string `json:"type"`
@@ -44,6 +53,19 @@ func (c *Client) CallStream(ctx context.Context, messages []crewai.Message) <-ch
 
 func (c *Client) runStream(ctx context.Context, messages []crewai.Message, ch chan<- crewai.StreamChunk) {
 	defer close(ch)
+
+	// Report usage exactly once: before the Done chunk, or on any other exit
+	// (error, cancel, EOF without [DONE]) via defer, which runs before
+	// close(ch). Nil usage reports nothing.
+	var usage *wireUsage
+	reported := false
+	report := func() {
+		if !reported {
+			reported = true
+			crewai.ReportUsage(ctx, usage.toUsage())
+		}
+	}
+	defer report()
 
 	sendErr := func(err error) {
 		select {
@@ -63,6 +85,9 @@ func (c *Client) runStream(ctx context.Context, messages []crewai.Message, ch ch
 		Temperature: c.temperature,
 		Stream:      true,
 		Messages:    make([]chatMessage, len(messages)),
+	}
+	if !c.noStreamUsage {
+		reqBody.StreamOptions = &streamOptions{IncludeUsage: true}
 	}
 	for i, m := range messages {
 		reqBody.Messages[i] = chatMessage{Role: string(m.Role), Content: m.Content}
@@ -119,6 +144,7 @@ func (c *Client) runStream(ctx context.Context, messages []crewai.Message, ch ch
 		}
 		data := strings.TrimSpace(strings.TrimPrefix(line, "data:"))
 		if data == "[DONE]" {
+			report()
 			select {
 			case <-ctx.Done():
 			case ch <- crewai.StreamChunk{Done: true}:
@@ -133,6 +159,9 @@ func (c *Client) runStream(ctx context.Context, messages []crewai.Message, ch ch
 		if parsed.Error != nil {
 			sendErr(fmt.Errorf("openai: API error: %s", parsed.Error.Message))
 			return
+		}
+		if parsed.Usage != nil {
+			usage = parsed.Usage
 		}
 		if len(parsed.Choices) == 0 {
 			continue
@@ -165,6 +194,7 @@ func (c *Client) runStream(ctx context.Context, messages []crewai.Message, ch ch
 	}
 	// Clean EOF without [DONE]: still signal Done if we got any text, else incomplete via bare close.
 	if textLen > 0 {
+		report()
 		select {
 		case <-ctx.Done():
 		case ch <- crewai.StreamChunk{Done: true}:

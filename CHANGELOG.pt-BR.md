@@ -25,7 +25,15 @@ segue o [Versionamento Semantico](https://semver.org/lang/pt-BR/).
   reasoning), `llm/anthropic` (idem; leituras de cache somadas em
   `InputTokens`, escritas de cache em `CacheWriteTokens`) e `llm/ollama`
   (`prompt_eval_count` / `eval_count`). `llm/xai` e `llm/orcarouter` reportam
-  via `llm/openai`. O uso em streaming vem no próximo PR.
+  via `llm/openai`.
+- **Uso de tokens em streaming** (PR 3 de 4): o `CallStream` reporta o uso
+  antes do chunk `Done` no `llm/openai` (chunk final de uso), no
+  `llm/anthropic` (`message_start` + `message_delta`, com cache) e no
+  `llm/ollama` (objeto final `done`); streams interrompidos reportam o que
+  chegou. **Adição na rede:** requisições de streaming compatíveis com OpenAI
+  passam a enviar `stream_options: {"include_usage": true}`; desligue com
+  `openai.WithStreamUsage(false)` / `orcarouter.WithStreamUsage(false)` para
+  gateways que o rejeitam.
 
 ## [v1.1.0] — 2026-12-04
 
