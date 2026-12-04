@@ -74,11 +74,36 @@ type CrewOutput struct {
 	Duration    time.Duration // total time
 	Facts       []Fact        // facts collected from FactSource tools (deduped)
 	Warnings    []string      // non-fatal diagnostics from successful tasks
+	Usage        Usage            // tokens of every LLM call in this Kickoff
+	UsageByAgent map[string]Usage // Usage split by Agent.Role
 }
 ```
 
 `TaskOutput` also carries per-task `Facts`, `ToolTraces` (native tool
-calling only), and `Warnings`.
+calling only), `Warnings`, and `Usage`.
+
+### Token usage
+
+Every LLM call made during `Kickoff` is counted, whatever the path: ReAct,
+native tools, structured-output repairs, the agentic-loop evaluator, the
+hierarchical manager, delegated coworkers, and crew guardrails.
+
+```go
+out, _ := crew.Kickoff(ctx, nil)
+fmt.Println(out.Usage.TotalTokens(), out.Usage.Requests)
+for role, u := range out.UsageByAgent {
+	fmt.Printf("%s: in=%d out=%d cached=%d\n", role, u.InputTokens, u.OutputTokens, u.CacheReadTokens)
+}
+```
+
+- Counts come from the provider (`ReportUsage`, see [LLMs](llms.md#token-usage));
+  nothing is estimated. LLMs that do not report leave everything at zero.
+- Tokens of calls that later failed are counted: they were billed.
+- A failed `Kickoff` returns no `CrewOutput`; to keep its usage, attach your own
+  collector: `ctx = crewai.ContextWithUsage(ctx, &crewai.UsageCollector{})`.
+- `llm_call_completed` events carry the call's usage in `Attrs`
+  (`input_tokens`, `output_tokens`, …), and `TaskTraceRecord.Usage` holds the
+  task total. `FlowResult.Usage` sums a whole flow.
 
 ## Sequential process
 

@@ -36,6 +36,10 @@ type LLM struct {
 	// StreamChunkRunes is the rune group size used when StreamChunks is
 	// empty (default 4).
 	StreamChunkRunes int
+	// Usage, when non-zero, is reported via crewai.ReportUsage once per
+	// Call, CallWithTools and CallStream (before its Done chunk), so tests
+	// can assert token accounting without a real provider.
+	Usage crewai.Usage
 
 	mu             sync.Mutex
 	calls          int
@@ -58,6 +62,7 @@ func (m *LLM) Call(ctx context.Context, messages []crewai.Message) (string, erro
 	m.log = append(m.log, messages)
 	m.mu.Unlock()
 
+	crewai.ReportUsage(ctx, m.Usage)
 	if m.Handler != nil {
 		return m.Handler(ctx, messages)
 	}
@@ -104,6 +109,7 @@ func (m *LLM) CallWithTools(ctx context.Context, messages []crewai.Message, tool
 	m.toolCallIndex++
 	m.mu.Unlock()
 
+	crewai.ReportUsage(ctx, m.Usage)
 	if idx >= len(m.ToolCallResponses) {
 		// Default: no tool calls, return empty content (model is done).
 		return &crewai.ToolCallResponse{}, nil
@@ -128,12 +134,20 @@ func (m *LLM) CallStream(ctx context.Context, messages []crewai.Message) <-chan 
 	go func() {
 		defer close(ch)
 		if len(scripted) > 0 {
+			reported := false
 			for _, c := range scripted {
+				if (c.Done || c.Err != nil) && !reported {
+					crewai.ReportUsage(ctx, m.Usage)
+					reported = true
+				}
 				select {
 				case <-ctx.Done():
 					return
 				case ch <- c:
 				}
+			}
+			if !reported {
+				crewai.ReportUsage(ctx, m.Usage)
 			}
 			return
 		}

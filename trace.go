@@ -22,6 +22,9 @@ type TaskTraceRecord struct {
 	Tools      []ToolTrace     `json:"tools,omitempty"`
 	DurationMs int64           `json:"duration_ms,omitempty"`
 	Err        string          `json:"err,omitempty"`
+	// Usage is the task's token count (D-U10). Metadata, so it is
+	// recorded with or without bodies.
+	Usage *Usage `json:"usage,omitempty"`
 }
 
 // PromptSnapshot is the opt-in prompt body (D-X4). Empty unless bodies on.
@@ -143,6 +146,9 @@ func (r *TraceRecorder) capture(ctx context.Context, task *Task, agent *Agent, c
 	}
 	if execErr != nil {
 		rec.Err = redactString(execErr.Error())
+	}
+	if u := task.usageSnapshot(); !u.IsZero() {
+		rec.Usage = &u
 	}
 	if r.bodies {
 		rec.Output = redactString(output)

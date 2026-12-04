@@ -236,6 +236,15 @@ type CrewOutput struct {
 	// — failed tasks contribute no warnings because their context is
 	// discarded along with their output.
 	Warnings []string
+	// Usage is the token count of every LLM call made during this Kickoff
+	// (D-U4): all tasks, retries and repairs, the hierarchical manager,
+	// crew guardrails, and calls of tasks that later failed (D-U6). Zero
+	// when the LLMs do not report usage (see ReportUsage).
+	Usage Usage
+	// UsageByAgent splits Usage by Agent.Role (the manager under its own
+	// role). Agents sharing a role are summed together. Nil when no usage
+	// was reported.
+	UsageByAgent map[string]Usage
 }
 
 // TaskOutput is the output of a single task.
@@ -255,6 +264,10 @@ type TaskOutput struct {
 	// downstream step was unavailable. Distinct from stage failures
 	// gated by Stage.Optional. In insertion order.
 	Warnings []string
+	// Usage is the token count of every LLM call made for this task,
+	// including retries, repairs, the agentic-loop evaluator and coworkers
+	// reached through delegation (D-U4).
+	Usage Usage
 }
 
 // String returns the crew's final output.
@@ -446,6 +459,9 @@ func (c *Crew) Kickoff(ctx context.Context, inputs map[string]string) (*CrewOutp
 		ctx = ContextWithKickoffID(ctx, newKickoffID())
 	}
 	ctx = ContextWithEvents(ctx, c.events)
+	// Token usage for the whole Kickoff, split by agent role (D-U4).
+	usage := newAgentUsageCollector()
+	ctx = ContextWithUsage(ctx, usage)
 	emitEvent(ctx, CrewEvent{Type: EventKickoffStarted})
 
 	switch c.Process {
@@ -474,6 +490,10 @@ func (c *Crew) Kickoff(ctx context.Context, inputs map[string]string) (*CrewOutp
 		}, err)
 		return nil, err
 	}
+
+	// After crew guardrails, so LLM-based guardrails are counted too.
+	out.Usage = usage.Total()
+	out.UsageByAgent = usage.agentTotals()
 
 	emitEvent(ctx, CrewEvent{
 		Type:       EventKickoffCompleted,
@@ -572,6 +592,7 @@ func (c *Crew) runSequentialSerial(ctx context.Context) (*CrewOutput, error) {
 			Facts:      facts,
 			ToolTraces: task.ToolTraces(),
 			Warnings:   warnings,
+			Usage:      task.usageSnapshot(),
 		})
 		c.publishTrace(task)
 		out.Facts = dedupFacts(out.Facts, facts)
@@ -743,6 +764,7 @@ func (c *Crew) runWaveGroup(ctx context.Context, label string, idxs []int, agent
 			Facts:      res.facts,
 			ToolTraces: res.task.ToolTraces(),
 			Warnings:   warnings,
+			Usage:      res.task.usageSnapshot(),
 		})
 		c.publishTrace(res.task)
 		out.Facts = dedupFacts(out.Facts, res.facts)
@@ -857,6 +879,7 @@ func (c *Crew) runHierarchical(ctx context.Context) (*CrewOutput, error) {
 			Facts:      facts,
 			ToolTraces: task.ToolTraces(),
 			Warnings:   warnings,
+			Usage:      task.usageSnapshot(),
 		})
 		c.publishTrace(task)
 		out.Facts = dedupFacts(out.Facts, facts)
@@ -930,6 +953,7 @@ func (c *Crew) runStaged(ctx context.Context) (*CrewOutput, error) {
 				Facts:      res.facts,
 				ToolTraces: res.task.ToolTraces(),
 				Warnings:   warnings,
+				Usage:      res.task.usageSnapshot(),
 			})
 			c.publishTrace(res.task)
 			out.Facts = dedupFacts(out.Facts, res.facts)
@@ -1149,8 +1173,21 @@ func (c *Crew) execute(ctx context.Context, agent *Agent, task *Task) (string, [
 		}
 	}
 
+	// Per-task token usage (D-U4). Everything below runs on this ctx, so
+	// the agentic-loop evaluator, structured repairs and delegated
+	// coworkers are counted without touching their call sites.
+	taskUsage := &UsageCollector{}
+	ctx = ContextWithUsage(ctx, taskUsage)
+	if task != nil {
+		task.setUsage(Usage{})
+		defer func() { task.setUsage(taskUsage.Total()) }()
+	}
+
 	t0 := time.Now()
 	result, facts, err := executeTask(ctx, agent, task, contextText, c.logger)
+	if task != nil {
+		task.setUsage(taskUsage.Total())
+	}
 	if c.Tracer != nil {
 		c.Tracer.capture(ctx, task, agent, contextText, result, facts, time.Since(t0), err)
 	}
@@ -1240,7 +1277,8 @@ func (c *Crew) delegate(ctx context.Context, manager *Agent, task *Task) *Agent 
 	fmt.Fprintf(&b, "\nTask: %s\n", task.Description)
 	b.WriteString("\nRespond ONLY with the exact role of the chosen member, with no other text.")
 
-	resp, err := manager.LLM.Call(ctx, []Message{
+	// Attribute the manager's tokens to its own role (D-U4).
+	resp, err := manager.LLM.Call(ContextWithAgentRole(ctx, manager.Role), []Message{
 		SystemMessage(buildSystemPrompt(manager)),
 		UserMessage(b.String()),
 	})

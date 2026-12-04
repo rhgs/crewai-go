@@ -124,6 +124,8 @@ type Task struct {
 	// warnings holds non-fatal diagnostics recorded during execution
 	// (e.g. a secondary data source unavailable). Thread-safe via mu.
 	warnings []string
+	// usage is the token count of the last execution (D-U4). Guarded by mu.
+	usage Usage
 }
 
 // NewTask creates a task with a description, an expected output, and the
@@ -268,6 +270,18 @@ func (t *Task) AddWarning(msg string) {
 	t.mu.Lock()
 	t.warnings = append(t.warnings, msg)
 	t.mu.Unlock()
+}
+
+func (t *Task) setUsage(u Usage) {
+	t.mu.Lock()
+	t.usage = u
+	t.mu.Unlock()
+}
+
+func (t *Task) usageSnapshot() Usage {
+	t.mu.RLock()
+	defer t.mu.RUnlock()
+	return t.usage
 }
 
 // Warnings returns a copy of the warnings recorded so far. The slice

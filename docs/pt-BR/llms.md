@@ -369,6 +369,40 @@ for _, h := range hits {
 Se o LLM não implementar `WebSearcher`, `SearchWeb` retorna
 `crewai.ErrWebSearchUnsupported`.
 
+## Uso de tokens
+
+Os LLMs reportam o que o provider cobrou com `crewai.ReportUsage`, uma vez por
+requisição concluída, no `ctx` que receberam. O núcleo anexa coletores por
+chamada, tarefa, agente e crew, então os totais aparecem em `CrewOutput.Usage`,
+`TaskOutput.Usage` e `CrewOutput.UsageByAgent` (ver [Crews](crews.md#uso-de-tokens)).
+
+```go
+func (m *MyLLM) Call(ctx context.Context, msgs []crewai.Message) (string, error) {
+	resp, err := m.client.Complete(ctx, msgs)
+	if err != nil {
+		return "", err
+	}
+	crewai.ReportUsage(ctx, crewai.Usage{
+		InputTokens:  resp.PromptTokens,
+		OutputTokens: resp.CompletionTokens,
+	})
+	return resp.Text, nil
+}
+```
+
+- `CacheReadTokens` é parte de `InputTokens`, `ReasoningTokens` é parte de
+  `OutputTokens`; `CacheWriteTokens` é cobrado por cima. `TotalTokens()` é
+  entrada mais saída.
+- Wrappers que repassam o `ctx` não precisam mudar. `ReportUsage` não faz nada
+  quando não há coletor.
+- Fora do `Kickoff`, anexe um coletor você mesmo:
+  `c := &crewai.UsageCollector{}; ctx = crewai.ContextWithUsage(ctx, c)` e
+  leia `c.Total()`.
+- O `llm/mock` reporta o campo `Usage` em toda chamada (para testes). Os
+  providers embutidos (`llm/openai`, `anthropic`, `ollama` e os construídos
+  sobre eles) passam a reportar nas próximas releases; ver
+  `Plan/PLAN.usage.pt-BR.md`.
+
 ## Streaming
 
 Entrega opt-in de tokens/deltas nos caminhos de texto final (ReAct/native

@@ -196,6 +196,9 @@ func (l *AgenticLoop) evaluate(ctx context.Context, a *Agent, t *Task, actualOut
 	if evaluator == nil {
 		evaluator = a
 	}
+	// A separate evaluator's tokens belong to its own role (D-U4); the
+	// task collector on ctx still counts them for the task.
+	ctx = ContextWithAgentRole(ctx, evaluator.Role)
 
 	prompt := l.EvaluationPrompt
 	if prompt == "" {
