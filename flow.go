@@ -40,6 +40,9 @@ type FlowResult[S any] struct {
 	Steps    []FlowStepTrace
 	Errors   map[string]error
 	Duration time.Duration
+	// Usage is the token count of every LLM call made while the flow ran,
+	// including crews kicked off from its steps (D-U9).
+	Usage Usage
 }
 
 type flowKind uint8
@@ -129,6 +132,9 @@ func (f *Flow[S]) Run(ctx context.Context, initial S) (*FlowResult[S], error) {
 		ctx = ContextWithEvents(ctx, f.events)
 	}
 
+	usage := &UsageCollector{}
+	ctx = ContextWithUsage(ctx, usage)
+
 	start := time.Now()
 	state := initial
 	emitEvent(ctx, CrewEvent{Type: EventFlowStarted, KickoffID: id})
@@ -173,6 +179,7 @@ func (f *Flow[S]) Run(ctx context.Context, initial S) (*FlowResult[S], error) {
 		Steps:    traces,
 		Errors:   errs,
 		Duration: time.Since(start),
+		Usage:    usage.Total(),
 	}
 	ev := CrewEvent{Type: EventFlowCompleted, KickoffID: id, DurationMs: res.Duration.Milliseconds()}
 	if runErr != nil && !f.continueOnError {

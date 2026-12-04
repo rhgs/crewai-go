@@ -366,6 +366,39 @@ llm := &mock.LLM{
 hits, err := crewai.SearchWeb(ctx, llm, "Go", 5)
 ```
 
+## Token usage
+
+LLMs report what the provider billed with `crewai.ReportUsage`, once per
+completed request, on the `ctx` they received. The core attaches collectors per
+call, task, agent and crew, so the totals appear on `CrewOutput.Usage`,
+`TaskOutput.Usage` and `CrewOutput.UsageByAgent` (see [Crews](crews.md#token-usage)).
+
+```go
+func (m *MyLLM) Call(ctx context.Context, msgs []crewai.Message) (string, error) {
+	resp, err := m.client.Complete(ctx, msgs)
+	if err != nil {
+		return "", err
+	}
+	crewai.ReportUsage(ctx, crewai.Usage{
+		InputTokens:  resp.PromptTokens,
+		OutputTokens: resp.CompletionTokens,
+	})
+	return resp.Text, nil
+}
+```
+
+- `CacheReadTokens` is part of `InputTokens`, `ReasoningTokens` is part of
+  `OutputTokens`; `CacheWriteTokens` is billed on top. `TotalTokens()` is input
+  plus output.
+- Wrappers that forward `ctx` need no change. `ReportUsage` is a no-op when no
+  collector is attached.
+- Outside `Kickoff`, attach a collector yourself:
+  `c := &crewai.UsageCollector{}; ctx = crewai.ContextWithUsage(ctx, c)` and
+  read `c.Total()`.
+- `llm/mock` reports its `Usage` field on every call (for tests). The built-in
+  providers (`llm/openai`, `anthropic`, `ollama`, and the ones built on them)
+  start reporting in the next releases; see `Plan/PLAN.usage.md`.
+
 ## Streaming
 
 Opt-in token/delta delivery for final text paths (ReAct/native **without** tools).

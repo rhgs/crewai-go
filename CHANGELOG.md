@@ -7,6 +7,20 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Added
+
+- **Token usage accounting (core)** — `Plan/PLAN.usage.md`, PR 1 of 4:
+  `Usage`, `UsageCollector`, `ContextWithUsage` and `ReportUsage`. LLMs report
+  what the provider billed on the `ctx` they receive; the core attaches
+  collectors per call, task, agent and crew. New fields: `CrewOutput.Usage`,
+  `CrewOutput.UsageByAgent`, `TaskOutput.Usage`, `FlowResult.Usage`,
+  `TaskTraceRecord.Usage`; `llm_call_completed` events carry usage in `Attrs`.
+  Every call path is counted (ReAct, native tools, structured repairs,
+  agentic-loop evaluator, hierarchical manager, delegated coworkers, crew
+  guardrails), including calls that later failed. `llm/mock` gains a `Usage`
+  field. Built-in providers start reporting in the next PRs. Guides:
+  `docs/crews.md`, `docs/llms.md`.
+
 ## [v1.1.0] — 2026-12-04
 
 ### ⚠️ Minimum Go version

@@ -7,6 +7,21 @@ segue o [Versionamento Semantico](https://semver.org/lang/pt-BR/).
 
 ## [Unreleased]
 
+### Adicionado
+
+- **Contabilização de uso de tokens (núcleo)** — `Plan/PLAN.usage.pt-BR.md`,
+  PR 1 de 4: `Usage`, `UsageCollector`, `ContextWithUsage` e `ReportUsage`. Os
+  LLMs reportam o que o provider cobrou no `ctx` que recebem; o núcleo anexa
+  coletores por chamada, tarefa, agente e crew. Campos novos:
+  `CrewOutput.Usage`, `CrewOutput.UsageByAgent`, `TaskOutput.Usage`,
+  `FlowResult.Usage`, `TaskTraceRecord.Usage`; os eventos `llm_call_completed`
+  trazem o uso em `Attrs`. Todo caminho de chamada é contado (ReAct, tools
+  nativas, reparos de saída estruturada, avaliador do loop agêntico, gerente
+  hierárquico, coworkers via delegação, guardrails da crew), inclusive
+  chamadas que falharam depois. O `llm/mock` ganha o campo `Usage`. Os
+  providers embutidos passam a reportar nos próximos PRs. Guias:
+  `docs/pt-BR/crews.md`, `docs/pt-BR/llms.md`.
+
 ## [v1.1.0] — 2026-12-04
 
 ### ⚠️ Versão mínima do Go

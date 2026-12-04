@@ -266,7 +266,9 @@ func callLLMTextEvent(ctx context.Context, a *Agent, t *Task, messages []Message
 		Attrs:     attrs,
 	})
 	start := time.Now()
-	out, err := callLLMText(ctx, a.LLM, messages, t, a)
+	callUsage := &UsageCollector{}
+	out, err := callLLMText(ContextWithUsage(ctx, callUsage), a.LLM, messages, t, a)
+	usageAttrs(attrs, callUsage.Total())
 	ev := CrewEvent{
 		Type:       EventLLMCallCompleted,
 		Task:       taskName,
@@ -323,7 +325,9 @@ func callLLMPlainEvent(ctx context.Context, a *Agent, t *Task, messages []Messag
 		}, err)
 		return "", err
 	}
-	out, err := llm.Call(ctx, messages)
+	callUsage := &UsageCollector{}
+	out, err := llm.Call(ContextWithUsage(ctx, callUsage), messages)
+	usageAttrs(attrs, callUsage.Total())
 	ev := CrewEvent{
 		Type:       EventLLMCallCompleted,
 		Task:       taskName,

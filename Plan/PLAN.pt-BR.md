@@ -347,6 +347,7 @@ race-clean, docs EN+PT, sem novas deps no core salvo aceite explícito).
 | P3 | **Training / export de traces** | Mesmo plano Trem X (recorder JSONL) — **entregue** |
 | Entregue (memory-async P3) | **M5** `recall_memory` / `remember` | Opt-in `EnableMemoryTools` (D-MT1–D-MT5) |
 | Entregue (memory-async P3) | **A5** alias `Process=DAG` | `const DAG = Sequential` + `WithAsyncAll` (D-A7) |
+| P1 (v1.2.0) | **Contabilização de uso de tokens** | **Proposto:** [`PLAN.usage.pt-BR.md`](PLAN.usage.pt-BR.md) — canal `ReportUsage` via context, totais em `TaskOutput` / `CrewOutput`, D-U1–D-U10 |
 
 ## 7. Decisões em aberto
 
