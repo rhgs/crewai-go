@@ -1,6 +1,6 @@
 # Modelo de concorrência
 
-> **Idiomas:** [English](../concurrency.md) · **Português** (atual)
+> **Languages:** [English](../concurrency.md) · **Português** (atual)
 
 Esta página é o contrato da biblioteca entre **data races** e **semantic
 races** quando tarefas rodam em paralelo (stages Staged e waves

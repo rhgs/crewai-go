@@ -193,7 +193,7 @@ Para provedores que nao suportam o parametro `format` com JSON Schema
 declarar uma tool sintetica cujos parametros sao o schema e forcar o
 modelo a chama-la. Os argumentos que o modelo passa ja chegam
 parseados por toda implementacao de `ToolCallingLLM` em
-`llm/openai.go`, `llm/ollama.go`, etc. — eles chegam como
+`llm/openai`, `llm/ollama`, etc. — eles chegam como
 `json.RawMessage`, nao como string.
 
 ```go

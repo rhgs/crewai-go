@@ -39,7 +39,7 @@
 - [Agentic loop](#agentic-loop)
 - [Saida estruturada](#saida-estruturada)
 - [Guardrails](#guardrails)
-- [Facts e proveniência](#facts-e-proveniência)
+- [Facts e proveniência](#facts-e-proveniencia)
 - [MCP](#mcp-model-context-protocol)
 - [Flows](#flows)
 - [Progresso e warnings](#progresso-e-warnings)
@@ -64,7 +64,7 @@
 - 📋 **Saída estruturada** — tarefas podem exigir JSON validado contra um JSON Schema, com loop de reparo limitado.
 - 🛡️ **Guardrails** — validação pós-saída em código que bloqueia publicação de saídas que violam invariantes de negócio.
 - 📌 **Facts e proveniência** — tipo Fact de primeira classe, populado apenas por ferramentas conectoras determinísticas, nunca pelo LLM, com metadados de proveniência completos.
-- 🔧 **Native tool calling** — use function calling nativa do provedor (OpenAI, Anthropic, Ollama, OrcaRouter) em vez de ReAct baseado em texto, com fallback automático e observabilidade de traces.
+- 🔧 **Native tool calling** — use function calling nativa do provedor (OpenAI, Anthropic, Ollama, xAI, OrcaRouter) em vez de ReAct baseado em texto, com fallback automático e observabilidade de traces.
 - 🔍 **Web search** — busque a web via `WebSearcher` (Ollama, OpenAI, Anthropic, xAI, OrcaRouter) com `crewai.SearchWeb`, ou via `WebSearchTool` no loop ReAct com 7 provedores (Wikipedia, LangSearch, Serpstack, DuckDuckGo, Google, Brave) e proteção SSRF.
 - 📝 **Logging estruturado** via `log/slog` da stdlib — injetar `*slog.Logger` customizado em `Crew` e `Agent`, com fallback para o `Verbose` legado.
 - ⚡ **Waves assíncronas (v0.6)** — `Task.Async` se sobrepõe em
@@ -116,7 +116,7 @@
 
 ## Instalação
 
-Requer **Go 1.24+**.
+Requer **Go 1.26+**.
 
 ```bash
 go get github.com/rhgs/crewai-go@latest
@@ -238,7 +238,7 @@ llm := orcarouter.NewAuto() // usa ORCAROUTER_API_KEY
 > para apoiar o projeto sem custo extra — o OrcaRouter não adiciona markup por
 > token. É um link de afiliado/parceria; o preço para você é o mesmo.
 
-Veja [`docs/llms.md`](docs/llms.md) para todas as opções.
+Veja [`docs/pt-BR/llms.md`](docs/pt-BR/llms.md) para todas as opções.
 
 ## Ferramentas
 
@@ -271,7 +271,7 @@ agente.WithTools(
 )
 ```
 
-O agente usa ferramentas via o protocolo **ReAct** (`Thought → Action → Action Input → Observation → Final Answer`). Detalhes em [`docs/tools.md`](docs/tools.md).
+O agente usa ferramentas via o protocolo **ReAct** (`Thought → Action → Action Input → Observation → Final Answer`). Detalhes em [`docs/pt-BR/tools.md`](docs/pt-BR/tools.md).
 
 ## Native tool calling
 
@@ -297,7 +297,7 @@ for _, trace := range out.TasksOutput[0].ToolTraces {
 }
 ```
 
-Quando `ToolMode` e `"native"` mas o LLM nao implementa `ToolCallingLLM`, o executor retorna `ErrNativeToolsUnsupported`. O padrao (`""` ou `"react"`) usa o loop ReAct existente — sem mudancas no codigo existente. Detalhes em [`docs/tools.md`](docs/tools.md).
+Quando `ToolMode` e `"native"` mas o LLM nao implementa `ToolCallingLLM`, o executor retorna `ErrNativeToolsUnsupported`. O padrao (`""` ou `"react"`) usa o loop ReAct existente — sem mudancas no codigo existente. Detalhes em [`docs/pt-BR/tools.md`](docs/pt-BR/tools.md).
 
 ## Web search
 
@@ -748,7 +748,18 @@ go run ./examples/xai_oauth
 | Plano / Roadmap | [PT](Plan/PLAN.pt-BR.md) | [EN](Plan/PLAN.md) |
 | Politica de seguranca | — | [EN](SECURITY.md) |
 
-### Novidades da v1.0.0
+### Novidades da v1.1.0
+
+Release aditiva sobre o contrato v1. **Exige Go 1.26+** (Go 1.24/1.25 já saíram do suporte; fique na `v1.0.0` se não puder atualizar o Go).
+
+| Recurso | Descrição | Docs (PT) | Docs (EN) |
+|---------|-----------|-----------|-----------|
+| **Provedor OrcaRouter** | `llm/orcarouter`: gateway compatível com OpenAI com roteamento `orcarouter/auto`, cadeias de fallback (`WithFallbackModels`) e afinidade de sessão (`WithSessionID`). Tool calling, streaming e busca web funcionam sem mudança. | [docs/pt-BR/llms.md](docs/pt-BR/llms.md#orcarouter-gateway) | [docs/llms.md](docs/llms.md#orcarouter-gateway) |
+| **Hooks de gateway** | `llm/openai`: `WithHeader` / `WithHeaders` / `WithExtraBody` para qualquer gateway compatível com OpenAI. `Authorization` e `Content-Type` continuam protegidos. | [docs/pt-BR/llms.md](docs/pt-BR/llms.md#hooks-de-gateway) | [docs/llms.md](docs/llms.md#gateway-hooks) |
+| **Go suportado** | Mínimo `go 1.26`, toolchain `go1.26.11` (`govulncheck` limpo); CI em 1.26.x e 1.27.x. | [CHANGELOG](CHANGELOG.pt-BR.md) | [CHANGELOG](CHANGELOG.md) |
+| **Exemplo** | `examples/orcarouter`. | [examples/](examples/) | [examples/](examples/) |
+
+#### Antes, na v1.0.0
 
 Freeze da API da v0.9.0. **v1.x é aditiva** — breaking change exige path de módulo `v2`. Não é um epic novo.
 
@@ -844,6 +855,7 @@ Este port cobre o núcleo do CrewAI (agentes, tarefas, crews, processos, ferrame
 - **Bug fixes** — corrigir comportamento que já violava o contrato documentado é permitido em 1.x.
 - **Sem API experimental** — tudo exportado de `crewai`, `llm/*`, `tools` e `mcp` é suportado. Helpers como `DelegationRoster`, `ContextWithAgentRole`, `ContextWithEvents` e `ContextWithKickoffID` fazem parte dessa superfície.
 - **Fora do contrato** — pacotes `internal/`, código de exemplos e o texto de mensagens de log.
+- **Versão mínima do Go** — acompanha as duas releases do Go suportadas pelo time do Go. Subir o mínimo só acontece numa minor, com aviso no topo do CHANGELOG; não é quebra de API.
 
 `v1.0.0` congela a superfície da **v0.9.0**; não é um epic novo. Veja [CONTRIBUTING.pt-BR.md](CONTRIBUTING.pt-BR.md) para como isso vale em PRs e [SECURITY.md](SECURITY.md) para a janela de suporte.
 
@@ -860,7 +872,7 @@ Isto é contrato documentado, não feature faltando. Não bloqueia `v1.0.0`. Rac
 - **MCP** — servidores são confiáveis; descriptions e resultados entram no contexto do modelo. Use `FilterTools`, allowlists de rede e least privilege.
 - **RAG / vector DB / OpenTelemetry** — fora do núcleo. RAG é padrão de docs/exemplo.
 
-Entregue neste freeze: **M5** `recall_memory` / `remember` (opt-in) e **A5** `Process=DAG` (alias de Sequential). Ainda adiado (1.1+ se houver demanda): stream parcial de tool-call, `unevaluated*`, defaults OAuth da xAI — ver [Plan/PLAN.deferred-backlog.pt-BR.md](Plan/PLAN.deferred-backlog.pt-BR.md).
+Entregue no freeze da v1.0.0: **M5** `recall_memory` / `remember` (opt-in) e **A5** `Process=DAG` (alias de Sequential). Ainda adiado (pós-1.1, se houver demanda): stream parcial de tool-call, `unevaluated*`, defaults OAuth da xAI — ver [Plan/PLAN.deferred-backlog.pt-BR.md](Plan/PLAN.deferred-backlog.pt-BR.md).
 
 ## Contribuindo
 

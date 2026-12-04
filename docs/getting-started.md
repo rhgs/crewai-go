@@ -6,7 +6,7 @@ This guide takes you from zero to a working _crew_.
 
 ## Prerequisites
 
-- **Go 1.24+** — check with `go version`.
+- **Go 1.26+** — check with `go version`.
 - An API key for an LLM provider (e.g. `OPENAI_API_KEY`) — or use an offline/custom LLM.
 
 ## 1. Create a project
