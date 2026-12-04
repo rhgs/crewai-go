@@ -395,9 +395,18 @@ func (m *MyLLM) Call(ctx context.Context, msgs []crewai.Message) (string, error)
 - Outside `Kickoff`, attach a collector yourself:
   `c := &crewai.UsageCollector{}; ctx = crewai.ContextWithUsage(ctx, c)` and
   read `c.Total()`.
-- `llm/mock` reports its `Usage` field on every call (for tests). The built-in
-  providers (`llm/openai`, `anthropic`, `ollama`, and the ones built on them)
-  start reporting in the next releases; see `Plan/PLAN.usage.md`.
+- `llm/mock` reports its `Usage` field on every call (for tests).
+
+Built-in providers report automatically:
+
+| Provider | `Call` / `CallWithTools` / `WebSearch` | `CallStream` |
+|---|---|---|
+| `llm/openai` (and `xai`, `orcarouter`) | `prompt_tokens`, `completion_tokens`, `cached_tokens`, `reasoning_tokens` | next release |
+| `llm/anthropic` | `input_tokens` (+ cache reads), `output_tokens`, cache reads/writes | next release |
+| `llm/ollama` | `prompt_eval_count`, `eval_count` (`WebSearch` does not use the model) | next release |
+
+Anthropic's `input_tokens` excludes cached tokens; crewai-go adds cache reads
+back so that `InputTokens` means the same across providers.
 
 ## Streaming
 

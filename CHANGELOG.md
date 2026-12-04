@@ -18,8 +18,13 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   Every call path is counted (ReAct, native tools, structured repairs,
   agentic-loop evaluator, hierarchical manager, delegated coworkers, crew
   guardrails), including calls that later failed. `llm/mock` gains a `Usage`
-  field. Built-in providers start reporting in the next PRs. Guides:
-  `docs/crews.md`, `docs/llms.md`.
+  field. Guides: `docs/crews.md`, `docs/llms.md`.
+- **Providers report token usage** (non-streaming; PR 2 of 4): `llm/openai`
+  (`Call`, `CallWithTools`, `WebSearch`; cached and reasoning tokens),
+  `llm/anthropic` (same; cache reads folded into `InputTokens`, cache writes
+  in `CacheWriteTokens`) and `llm/ollama` (`prompt_eval_count` /
+  `eval_count`). `llm/xai` and `llm/orcarouter` report through `llm/openai`.
+  Streaming usage follows in the next PR.
 
 ## [v1.1.0] — 2026-12-04
 

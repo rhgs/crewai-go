@@ -87,6 +87,7 @@ type messagesResponse struct {
 		Type string `json:"type"`
 		Text string `json:"text"`
 	} `json:"content"`
+	Usage *wireUsage `json:"usage"`
 	Error *struct {
 		Type    string `json:"type"`
 		Message string `json:"message"`
@@ -150,6 +151,7 @@ func (c *Client) Call(ctx context.Context, messages []crewai.Message) (string, e
 	if err := json.Unmarshal(data, &parsed); err != nil {
 		return "", fmt.Errorf("anthropic: decoding response (status %d): %w", resp.StatusCode, err)
 	}
+	crewai.ReportUsage(ctx, parsed.Usage.toUsage())
 	if parsed.Error != nil {
 		return "", fmt.Errorf("anthropic: API error: %s", parsed.Error.Message)
 	}
@@ -188,6 +190,7 @@ type anthContentBlock struct {
 // anthMessagesResponseWithTools extends messagesResponse with tool_use blocks.
 type anthMessagesResponseWithTools struct {
 	Content []anthContentBlock `json:"content"`
+	Usage   *wireUsage         `json:"usage"`
 	Error   *struct {
 		Type    string `json:"type"`
 		Message string `json:"message"`
@@ -370,6 +373,7 @@ func (c *Client) CallWithTools(ctx context.Context, messages []crewai.Message, t
 	if err := json.Unmarshal(data, &parsed); err != nil {
 		return nil, fmt.Errorf("anthropic: decoding response (status %d): %w", resp.StatusCode, err)
 	}
+	crewai.ReportUsage(ctx, parsed.Usage.toUsage())
 	if parsed.Error != nil {
 		return nil, fmt.Errorf("anthropic: API error: %s", parsed.Error.Message)
 	}
@@ -431,6 +435,7 @@ type anthWebSearchToolResultBlock struct {
 // individually to determine its type.
 type anthWebSearchResponse struct {
 	Content []json.RawMessage `json:"content"`
+	Usage   *wireUsage        `json:"usage"`
 	Error   *struct {
 		Type    string `json:"type"`
 		Message string `json:"message"`
@@ -504,6 +509,7 @@ func (c *Client) WebSearch(ctx context.Context, query string, max int) ([]crewai
 		}
 		return nil, fmt.Errorf("anthropic: decoding web search response: %w", err)
 	}
+	crewai.ReportUsage(ctx, parsed.Usage.toUsage())
 	if parsed.Error != nil {
 		return nil, fmt.Errorf("anthropic: API error: %s", parsed.Error.Message)
 	}
