@@ -106,6 +106,7 @@ type chatResponse struct {
 	Message chatMessage `json:"message"`
 	Done    bool        `json:"done"`
 	Error   string      `json:"error"`
+	wireCounts
 }
 
 // Call implements crewai.LLM.
@@ -153,6 +154,7 @@ func (c *Client) Call(ctx context.Context, messages []crewai.Message) (string, e
 	if err := json.Unmarshal(data, &parsed); err != nil {
 		return "", fmt.Errorf("ollama: decoding response (status %d): %w", resp.StatusCode, err)
 	}
+	crewai.ReportUsage(ctx, parsed.toUsage())
 	if parsed.Error != "" {
 		return "", fmt.Errorf("ollama: API error: %s", parsed.Error)
 	}
@@ -185,6 +187,7 @@ type chatResponseFull struct {
 	Message chatMessageFull `json:"message"`
 	Done    bool            `json:"done"`
 	Error   string          `json:"error"`
+	wireCounts
 }
 
 // CallWithTools implements crewai.ToolCallingLLM.
@@ -239,6 +242,7 @@ func (c *Client) CallWithTools(ctx context.Context, messages []crewai.Message, t
 	if err := json.Unmarshal(data, &parsed); err != nil {
 		return nil, fmt.Errorf("ollama: decoding response (status %d): %w", resp.StatusCode, err)
 	}
+	crewai.ReportUsage(ctx, parsed.toUsage())
 	if parsed.Error != "" {
 		return nil, fmt.Errorf("ollama: API error: %s", parsed.Error)
 	}

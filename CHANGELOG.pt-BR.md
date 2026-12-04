@@ -18,9 +18,14 @@ segue o [Versionamento Semantico](https://semver.org/lang/pt-BR/).
   trazem o uso em `Attrs`. Todo caminho de chamada é contado (ReAct, tools
   nativas, reparos de saída estruturada, avaliador do loop agêntico, gerente
   hierárquico, coworkers via delegação, guardrails da crew), inclusive
-  chamadas que falharam depois. O `llm/mock` ganha o campo `Usage`. Os
-  providers embutidos passam a reportar nos próximos PRs. Guias:
+  chamadas que falharam depois. O `llm/mock` ganha o campo `Usage`. Guias:
   `docs/pt-BR/crews.md`, `docs/pt-BR/llms.md`.
+- **Providers reportam o uso de tokens** (sem streaming; PR 2 de 4):
+  `llm/openai` (`Call`, `CallWithTools`, `WebSearch`; tokens em cache e de
+  reasoning), `llm/anthropic` (idem; leituras de cache somadas em
+  `InputTokens`, escritas de cache em `CacheWriteTokens`) e `llm/ollama`
+  (`prompt_eval_count` / `eval_count`). `llm/xai` e `llm/orcarouter` reportam
+  via `llm/openai`. O uso em streaming vem no próximo PR.
 
 ## [v1.1.0] — 2026-12-04
 

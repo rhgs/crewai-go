@@ -357,7 +357,7 @@ unless explicitly accepted).
 | P3 | **Training / trace export** | Same plan Train X (JSONL recorder) — **shipped** |
 | Shipped (memory-async P3) | **M5** `recall_memory` / `remember` | Opt-in `EnableMemoryTools` (D-MT1–D-MT5) |
 | Shipped (memory-async P3) | **A5** `Process=DAG` alias | `const DAG = Sequential` + `WithAsyncAll` (D-A7) |
-| P1 (v1.2.0) | **Token usage accounting** | **Proposed:** [`PLAN.usage.md`](PLAN.usage.md) — `ReportUsage` context channel, totals on `TaskOutput` / `CrewOutput`, D-U1–D-U10 |
+| P1 (v1.2.0) | **Token usage accounting** | **In progress** (PR 1 #61 merged): [`PLAN.usage.md`](PLAN.usage.md) — `ReportUsage` context channel, totals on `TaskOutput` / `CrewOutput`, D-U1–D-U10 |
 
 ## 7. Open decisions
 

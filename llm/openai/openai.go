@@ -135,6 +135,7 @@ type chatResponse struct {
 	Choices []struct {
 		Message chatMessage `json:"message"`
 	} `json:"choices"`
+	Usage *wireUsage `json:"usage"`
 	Error *struct {
 		Message string `json:"message"`
 		Type    string `json:"type"`
@@ -246,6 +247,7 @@ func (c *Client) Call(ctx context.Context, messages []crewai.Message) (string, e
 	if err := json.Unmarshal(data, &parsed); err != nil {
 		return "", fmt.Errorf("openai: decoding response (status %d): %w", resp.StatusCode, err)
 	}
+	crewai.ReportUsage(ctx, parsed.Usage.toUsage())
 	if parsed.Error != nil {
 		return "", fmt.Errorf("openai: API error: %s", parsed.Error.Message)
 	}
@@ -298,6 +300,7 @@ type openAIChatResponseWithTools struct {
 			ToolCalls []openAIToolCall `json:"tool_calls"`
 		} `json:"message"`
 	} `json:"choices"`
+	Usage *wireUsage `json:"usage"`
 	Error *struct {
 		Message string `json:"message"`
 		Type    string `json:"type"`
@@ -368,6 +371,7 @@ func (c *Client) CallWithTools(ctx context.Context, messages []crewai.Message, t
 	if err := json.Unmarshal(data, &parsed); err != nil {
 		return nil, fmt.Errorf("openai: decoding response (status %d): %w", resp.StatusCode, err)
 	}
+	crewai.ReportUsage(ctx, parsed.Usage.toUsage())
 	if parsed.Error != nil {
 		return nil, fmt.Errorf("openai: API error: %s", parsed.Error.Message)
 	}
@@ -458,6 +462,7 @@ type webSearchChatResponse struct {
 			Annotations []webSearchAnnotation `json:"annotations"`
 		} `json:"message"`
 	} `json:"choices"`
+	Usage *wireUsage `json:"usage"`
 	Error *struct {
 		Message string `json:"message"`
 		Type    string `json:"type"`
@@ -535,6 +540,7 @@ func (c *Client) WebSearch(ctx context.Context, query string, max int) ([]crewai
 	if err := json.Unmarshal(data, &parsed); err != nil {
 		return nil, fmt.Errorf("openai: decoding web search response: %w", err)
 	}
+	crewai.ReportUsage(ctx, parsed.Usage.toUsage())
 	if parsed.Error != nil {
 		return nil, fmt.Errorf("openai: API error: %s", parsed.Error.Message)
 	}
