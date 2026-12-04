@@ -30,6 +30,7 @@ Cada subpasta é um programa executável independente.
 | `facts`         | Proveniência `Fact` via tools determinísticas      | ❌ Não                  |
 | `guardrails`    | `Guardrail` pós-saída bloqueando resultados inválidos | ❌ Não               |
 | `xai_oauth`     | Grok por chave de API ou OAuth de assinatura      | ✅ xAI                  |
+| `orcarouter`    | Gateway compatível com OpenAI (`orcarouter/auto`, afinidade de sessão) | ✅ OrcaRouter |
 | `logging`       | `*slog.Logger` customizado com `RedactHandler`     | ❌ Não                  |
 | `delegation`    | Tool inter-agent `delegate_to_coworker` (opt-in)   | ✅ OpenAI / so wiring   |
 | `mcp`           | Wiring do client MCP (`FilterTools`, limit de description) | ❌ wiring / ✅ MCP live |
@@ -63,6 +64,10 @@ go run ./examples/tools_http   # HTTPFetch httptest (offline)
 go run ./examples/tools_files  # FileRead/FileWrite jail (offline)
 go run ./examples/rag_file     # padrão RAG FileStore (offline)
 go run ./examples/delegation   # wiring; live com OPENAI_API_KEY
+
+# Com OrcaRouter (gateway compatível com OpenAI):
+export ORCAROUTER_API_KEY=sk-orca-...
+go run ./examples/orcarouter   # ORCAROUTER_MODEL opcional (padrão: orcarouter/auto)
 ```
 
 Para usar outro provedor (Anthropic, Ollama, Groq…), troque a linha de criação

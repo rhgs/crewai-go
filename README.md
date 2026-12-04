@@ -59,13 +59,13 @@
 
 - 🧩 **Simple, composable API** — `Agent`, `Task`, `Crew`, `Tool`, `LLM`, plus typed `Flow[S]`.
 - ⚡ **No dependencies** — stdlib only; small, fast builds.
-- 🔌 **Any LLM** — OpenAI (and compatible: Ollama, Groq, Azure…), Anthropic (Claude), or your own implementation of the `LLM` interface.
+- 🔌 **Any LLM** — OpenAI (and compatible: Ollama, Groq, Azure…), Anthropic (Claude), OrcaRouter (gateway), or your own implementation of the `LLM` interface.
 - 🛠️ **Tools via ReAct** — agents reason and call tools in plain text.
 - 📋 **Structured output** — tasks can require JSON validated against a JSON Schema, with a bounded repair loop.
 - 🛡️ **Guardrails** — code-enforced post-output validation that blocks publication of outputs violating business invariants.
 - 📌 **Facts & provenance** — first-class Fact type populated only by deterministic connector tools, never by the LLM, with full provenance metadata.
-- 🔧 **Native tool calling** — use provider-native function calling (OpenAI, Anthropic, Ollama) instead of text-based ReAct, with automatic fallback and full trace observability.
-- 🔎 **Web search** — agent-driven search via the `WebSearcher` interface (Ollama, OpenAI, Anthropic, xAI) or model-driven search via `WebSearchTool` with 7 providers (Wikipedia, LangSearch, Serpstack, DuckDuckGo, Google, Brave). SSRF-protected.
+- 🔧 **Native tool calling** — use provider-native function calling (OpenAI, Anthropic, Ollama, OrcaRouter) instead of text-based ReAct, with automatic fallback and full trace observability.
+- 🔎 **Web search** — agent-driven search via the `WebSearcher` interface (Ollama, OpenAI, Anthropic, xAI, OrcaRouter) or model-driven search via `WebSearchTool` with 7 providers (Wikipedia, LangSearch, Serpstack, DuckDuckGo, Google, Brave). SSRF-protected.
 - 📝 **Structured logging via `log/slog`** — inject a custom `*slog.Logger` on `Crew` and `Agent`, with backward-compatible `Verbose` fallback.
 - ⚡ **Async waves (v0.6)** — independent `Task.Async` tasks overlap under
   Sequential/Hierarchical; `Task.Context` is the DAG; **declaration-order fold
@@ -193,6 +193,7 @@ import (
 	"github.com/rhgs/crewai-go/llm/openai"
 	"github.com/rhgs/crewai-go/llm/anthropic"
 	"github.com/rhgs/crewai-go/llm/ollama"
+	"github.com/rhgs/crewai-go/llm/orcarouter"
 	"github.com/rhgs/crewai-go/llm/xai"
 	"github.com/rhgs/crewai-go/llm/mock" // for tests
 )
@@ -216,6 +217,9 @@ llm := xai.New("grok-4")
 df := xai.NewDeviceFlow(clientID)
 ts, _ := xai.LoadTokenSource("~/.crewai-xai-token.json", df)
 llm := xai.NewWithOAuth("grok-4", ts)
+
+// OrcaRouter (OpenAI-compatible gateway: 200+ models, auto-routing)
+llm := orcarouter.NewAuto() // uses ORCAROUTER_API_KEY
 ```
 
 | Provider | Package | Authentication |
@@ -226,7 +230,12 @@ llm := xai.NewWithOAuth("grok-4", ts)
 | Ollama Cloud | `llm/ollama` (`NewCloud`) | `OLLAMA_API_KEY` |
 | xAI (Grok) — API key | `llm/xai` (`New`) | `XAI_API_KEY` |
 | xAI (Grok) — subscription | `llm/xai` (`NewWithOAuth`) | OAuth Device Flow |
+| OrcaRouter (gateway) | `llm/orcarouter` (`New` / `NewAuto`) | `ORCAROUTER_API_KEY` |
 | Mock (tests) | `llm/mock` | none |
+
+> **OrcaRouter partner link:** [create your key here](https://www.orcarouter.ai/ref/ref_254822a9fa2fcbb44486)
+> to support the project at no extra cost — OrcaRouter adds zero markup on
+> tokens. This is an affiliate/partner link; the price you pay is the same.
 
 See [`docs/llms.md`](docs/llms.md) for all options.
 
@@ -295,7 +304,7 @@ Web search is available in two patterns — agent-driven (Go code controls queri
 
 ### Agent-driven: `WebSearcher` interface
 
-For LLM providers that have a native web search API (Ollama Cloud, OpenAI, Anthropic, xAI), call `SearchWeb` directly from Go code:
+For LLM providers that have a native web search API (Ollama Cloud, OpenAI, Anthropic, xAI, OrcaRouter), call `SearchWeb` directly from Go code:
 
 ```go
 import "github.com/rhgs/crewai-go"
@@ -319,6 +328,7 @@ for _, hit := range hits {
 | **OpenAI** | `web_search_options` in Chat Completions (NOT `tools`); requires search models (`gpt-4o-search-preview`, `gpt-5-search-api`); results as nested `url_citation` annotations |
 | **Anthropic** | `web_search_20250305` server tool; results as `web_search_tool_result` blocks with `encrypted_content` |
 | **xAI (Grok)** | Delegates to the OpenAI-compatible client |
+| **OrcaRouter** | Delegates to the OpenAI-compatible client; requires a search-capable model |
 
 ### Model-driven: `WebSearchTool`
 
@@ -832,7 +842,7 @@ Tests are **hermetic**: they use the `mock` LLM and `httptest`, with no real net
 | **Facts & provenance** | ✅ first-class `Fact` type with `source_org`, `source_url`, `payload_hash`, `collection_time` — populated only by deterministic tools, never by the LLM | ❌ no provenance tracking; LLM can hallucinate "facts" |
 | **Guardrails** | ✅ crew-level (`Crew.Guardrails`) + task-level (`Task.Guardrail`) post-output validation that blocks publication of invalid outputs | ❌ no built-in post-output validation hooks |
 | **Structured output with repair loop** | ✅ JSON Schema validation with bounded repair loop (`RepairMax`, default 2) and `ErrRepairBudgetExceeded` | ⚠️ partial — uses Pydantic, no repair loop |
-| **Web search (agent-driven)** | ✅ `WebSearcher` interface + `SearchWeb(ctx, llm, query, max)` — direct search from Go code via Ollama, OpenAI, Anthropic, xAI | ❌ no direct search API; requires tools |
+| **Web search (agent-driven)** | ✅ `WebSearcher` interface + `SearchWeb(ctx, llm, query, max)` — direct search from Go code via Ollama, OpenAI, Anthropic, xAI, OrcaRouter | ❌ no direct search API; requires tools |
 | **Web search (model-driven)** | ✅ `WebSearchTool` with 7 pluggable providers (Wikipedia, LangSearch, Serpstack, DuckDuckGo, Google, Brave) | ⚠️ requires SerperDev or similar external tool integration |
 | **SSRF protection** | ✅ blocks non-http(s), userinfo, loopback, private/CGNAT/multicast IPs, link-local, unspecified, metadata aliases; DNS rebinding prevention via `net.LookupIP` (fail-closed) | ❌ no URL filtering on search results |
 | **Secret redaction in logs** | ✅ `redactError`/`redactString` + opt-in `RedactHandler` for `slog` messages/attrs | ❌ no log redaction |

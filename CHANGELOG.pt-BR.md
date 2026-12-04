@@ -5,6 +5,18 @@ segue o [Versionamento Semantico](https://semver.org/lang/pt-BR/).
 
 ## [Unreleased]
 
+### Adicionado
+
+- **Provedor OrcaRouter (`llm/orcarouter`)**: gateway compatível com OpenAI
+  (`https://api.orcarouter.ai/v1`) com roteamento `orcarouter/auto`, cadeias de
+  fallback (`WithFallbackModels`), afinidade de sessão (`WithSessionID`) e
+  `ORCAROUTER_API_KEY`. Reutiliza `llm/openai`, então tool calling, streaming e
+  busca web mantêm o mesmo comportamento de wire.
+- **Hooks de gateway no `llm/openai`**: `WithHeader`/`WithHeaders` (headers
+  estáticos) e `WithExtraBody` (campos específicos de gateway no corpo).
+  `Authorization` e `Content-Type` não podem ser sobrescritos; chaves de
+  protocolo nos extras são ignoradas. Exemplo: `examples/orcarouter`.
+
 ## [v1.0.0] — 2026-09-22
 
 ### Adicionado

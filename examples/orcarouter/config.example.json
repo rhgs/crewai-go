@@ -1,0 +1,11 @@
+{
+  "provider": "orcarouter",
+  "base_url": "https://api.orcarouter.ai/v1",
+  "api_key_env": "ORCAROUTER_API_KEY",
+  "model": "orcarouter/auto",
+  "session_header": "X-OrcaRouter-Session-Id",
+  "fallback_models": [
+    "openai/gpt-6.2-sol",
+    "anthropic/claude-opus-4.8"
+  ]
+}

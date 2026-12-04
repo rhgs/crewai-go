@@ -103,7 +103,7 @@ crewai (raiz)          Agent, Task, Crew, Process, Tool, Memory/MemoryStore/Memo
 - [x] Núcleo: Agent, Task, Crew, Process, Tool, Memory, executor ReAct.
 - [x] Processos sequencial e hierárquico (com delegação por LLM).
 - [x] Contexto entre tarefas (`WithContext`) e interpolação de `{inputs}`.
-- [x] Provedores: OpenAI(+compatíveis), Anthropic, Ollama local, Ollama Cloud, xAI (API key + OAuth), mock.
+- [x] Provedores: OpenAI(+compatíveis), Anthropic, Ollama local, Ollama Cloud, xAI (API key + OAuth), OrcaRouter (gateway: auto + fallback), mock.
 - [x] OAuth de assinatura do xAI: Device Flow (RFC 8628) + PKCE + refresh + persistência.
 - [x] Ferramentas embutidas (calculadora com parser próprio, hora, contador).
 - [x] Testes herméticos (~90% núcleo; provedores via httptest) e `Example`s.

@@ -143,6 +143,52 @@ regrava o arquivo. Veja o exemplo completo em `examples/xai_oauth`.
 > endpoints com `WithDeviceCodeURL`/`WithTokenURL` (ou `WithAuthServer`) segundo
 > a documentação oficial. O servidor de identidade base é `https://accounts.x.ai`.
 
+## OrcaRouter (gateway)
+
+O [OrcaRouter](https://www.orcarouter.ai) é um gateway compatível com OpenAI:
+uma chave e uma base URL na frente de 200+ modelos (OpenAI, Anthropic, Google,
+DeepSeek, Qwen, …), com zero markup por token, roteamento automático e cadeias
+de fallback.
+
+```go
+import "github.com/rhgs/crewai-go/llm/orcarouter"
+
+llm := orcarouter.NewAuto() // usa ORCAROUTER_API_KEY; modelo escolhido por requisição
+llm := orcarouter.New("anthropic/claude-opus-4.8")
+```
+
+Os ids de modelo usam o formato `vendor/model`. Opções:
+
+```go
+llm := orcarouter.NewAuto(
+	orcarouter.WithFallbackModels(
+		"openai/gpt-6.2-sol",
+		"anthropic/claude-opus-4.8",
+		"google/gemini-4-carbon",
+	),
+	orcarouter.WithSessionID("crew-42"), // mesmo modelo + cache de prompt entre turnos
+	orcarouter.WithTemperature(0.2),
+)
+```
+
+- Cadeias de fallback aceitam no máximo 5 modelos (o excedente é truncado) e
+  valem apenas antes do primeiro byte do stream.
+- `WithSessionID` envia `X-OrcaRouter-Session-Id`.
+- Tool calling, streaming e `WebSearch` (com modelo que suporte busca) usam o
+  mesmo formato wire da OpenAI.
+
+Modelos Claude também são acessíveis pelo protocolo Anthropic, apontando o
+`llm/anthropic` para `https://api.orcarouter.ai/v1`:
+
+```go
+llm := anthropic.New("anthropic/claude-opus-4.8",
+	anthropic.WithBaseURL("https://api.orcarouter.ai/v1"),
+	anthropic.WithAPIKey(os.Getenv("ORCAROUTER_API_KEY")))
+```
+
+> **Link de parceria:** [crie sua chave aqui](https://www.orcarouter.ai/ref/ref_254822a9fa2fcbb44486)
+> para apoiar o projeto sem custo extra. É um link de afiliado/parceria.
+
 ## LLM customizado
 
 Qualquer tipo que satisfaça a interface serve. Exemplo mínimo e offline:

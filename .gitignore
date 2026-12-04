@@ -11,6 +11,7 @@ coverage.html
 # Ambiente
 .env
 .env.*
+!.env.example
 
 # Tokens / credenciais OAuth (xAI Device Flow, etc.)
 *.crewai-xai-token.json
