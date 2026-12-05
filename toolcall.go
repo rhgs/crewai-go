@@ -223,7 +223,7 @@ func executeTaskWithTools(ctx context.Context, a *Agent, t *Task, contextText st
 		default:
 		}
 
-		resp, err := modelCallWithTools(ctx, a, t, PurposeTools, i, messages, specs)
+		resp, offered, err := modelCallWithTools(ctx, a, t, PurposeTools, i, messages, specs)
 		if err != nil {
 			return "", traces, collectedFacts, fmt.Errorf("agent %q: %w", a.Role, err)
 		}
@@ -263,11 +263,11 @@ func executeTaskWithTools(ctx context.Context, a *Agent, t *Task, contextText st
 				continue
 			}
 
-			tool, found := findTool(tools, tc.Function.Name)
+			tool, found := offeredTool(tools, offered, tc.Function.Name)
 			if !found {
 				trace.Failed = true
 				trace.Output = fmt.Sprintf("Error: tool %q does not exist. Available tools: %s.",
-					tc.Function.Name, strings.Join(toolNames(tools), ", "))
+					tc.Function.Name, strings.Join(offeredNames(offered), ", "))
 				trace.Duration = time.Since(start)
 				traces = append(traces, trace)
 				messages = append(messages, Message{

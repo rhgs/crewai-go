@@ -41,8 +41,11 @@ func modelCallText(ctx context.Context, a *Agent, t *Task, purpose string, itera
 }
 
 // modelCallWithTools is the choke point for native tool-calling requests.
-// The caller has already checked that a.LLM implements ToolCallingLLM.
-func modelCallWithTools(ctx context.Context, a *Agent, t *Task, purpose string, iteration int, messages []Message, specs []ToolSpec) (*ToolCallResponse, error) {
+// The caller has already checked that a.LLM implements ToolCallingLLM. It
+// also returns the specs actually sent: a before hook may have filtered
+// them, and callers resolve tool calls with offeredTool so a filtered tool
+// cannot run even if the model names it.
+func modelCallWithTools(ctx context.Context, a *Agent, t *Task, purpose string, iteration int, messages []Message, specs []ToolSpec) (*ToolCallResponse, []ToolSpec, error) {
 	c, err := hookedModelCall(ctx, a, t, purpose, iteration, messages, specs, func(ctx context.Context, llm LLM, c *ModelCall) error {
 		tcll, ok := llm.(ToolCallingLLM)
 		if !ok {
@@ -56,12 +59,30 @@ func modelCallWithTools(ctx context.Context, a *Agent, t *Task, purpose string, 
 		return err
 	})
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	if c.ToolResponse == nil { // an after hook dropped it
-		return nil, fmt.Errorf("crewai: after_model_call hook left a nil response")
+		return nil, nil, fmt.Errorf("crewai: after_model_call hook left a nil response")
 	}
-	return c.ToolResponse, nil
+	return c.ToolResponse, c.Tools, nil
+}
+
+// offeredTool resolves a native tool call against the tools whose specs
+// were sent on this turn (see modelCallWithTools).
+func offeredTool(tools []Tool, offered []ToolSpec, name string) (Tool, bool) {
+	if !slices.ContainsFunc(offered, func(s ToolSpec) bool { return s.Function.Name == name }) {
+		return nil, false
+	}
+	return findTool(tools, name)
+}
+
+// offeredNames lists the tool names sent on this turn.
+func offeredNames(offered []ToolSpec) []string {
+	names := make([]string, len(offered))
+	for i, s := range offered {
+		names[i] = s.Function.Name
+	}
+	return names
 }
 
 // hookedModelCall runs the before hooks, the call (wrapped in llm_call_*
@@ -183,29 +204,20 @@ func invokeTool(ctx context.Context, a *Agent, t *Task, tool Tool, inv ToolInvoc
 	start := time.Now()
 	hooks := hooksFromCtx(ctx)
 	if hooks == nil {
-		run := callTool(ctx, tool, &inv)
+		run := checkAndCallTool(ctx, tool, &inv)
 		run.Duration = time.Since(start)
 		return run
 	}
 
 	inv.Agent, inv.Task = callLabels(a, t)
 	var run toolRun
-	original := inv.Input
 	if be := runToolHooks(ctx, hooks, false, &inv); be != nil {
 		emitHookBlocked(ctx, HookBeforeToolCall, inv.Agent, inv.Task, inv.Tool, be)
 		inv.Blocked, inv.Err = true, be
 		inv.Output = blockedObservation(inv.Tool, be)
 		run.Blocked = true
-	} else if inv.Native && inv.Input != original {
-		// Edited arguments get the same checks as the model's (§6).
-		if err := validateToolArgs(json.RawMessage(inv.Input)); err != nil {
-			inv.Err = err
-			inv.Output = fmt.Sprintf("Error: %v", err)
-			run.Failed = true
-		}
-	}
-	if !run.Blocked && !run.Failed {
-		run = callTool(ctx, tool, &inv)
+	} else {
+		run = checkAndCallTool(ctx, tool, &inv)
 	}
 	if be := runToolHooks(ctx, hooks, true, &inv); be != nil {
 		emitHookBlocked(ctx, HookAfterToolCall, inv.Agent, inv.Task, inv.Tool, be)
@@ -217,9 +229,20 @@ func invokeTool(ctx context.Context, a *Agent, t *Task, tool Tool, inv ToolInvoc
 	return run
 }
 
-// callTool runs the tool and records its result in inv.
-func callTool(ctx context.Context, tool Tool, inv *ToolInvocation) toolRun {
+// checkAndCallTool checks native JSON arguments (MaxToolArgsBytes /
+// MaxToolArgsDepth) on every native path, after any hook edit (§6), then
+// runs the tool and records its result in inv.
+func checkAndCallTool(ctx context.Context, tool Tool, inv *ToolInvocation) toolRun {
 	var run toolRun
+	if inv.Native {
+		if err := validateToolArgs(json.RawMessage(inv.Input)); err != nil {
+			inv.Err = err
+			inv.Output = fmt.Sprintf("Error: %v", err)
+			run.Failed = true
+			run.Output = inv.Output
+			return run
+		}
+	}
 	result, err := tool.Call(ctx, inv.Input)
 	if err != nil {
 		inv.Err = err

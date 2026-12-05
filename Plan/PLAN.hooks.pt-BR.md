@@ -276,7 +276,8 @@ gofmt, vet, `test -race` no Go 1.26.x e 1.27.x, cobertura ≥ 90% nos pacotes to
 - O `AfterModelCall` em tool calling nativo pode editar ou remover `ToolCalls`; cada chamada ainda passa pelas checagens de argumentos antes de uma tool rodar. Pôr `ToolResponse` em nil faz a chamada falhar.
 - Os hooks after rodam em toda chamada que chegou ao ponto before, inclusive as que falharam ou foram bloqueadas (`Err`, `Blocked`); numa chamada já bloqueada, os erros deles são ignorados.
 - Uma chamada bloqueada do gerente hierárquico faz o Kickoff falhar (fail-closed) em vez de cair no primeiro agente, que é o que qualquer outro erro do gerente continua fazendo.
-- Uma entrada nativa editada que falha nas checagens de argumentos chega ao modelo como `Error: …` (`ToolTrace.Failed`), não como bloqueio.
+- Uma entrada nativa editada que falha nas checagens de argumentos chega ao modelo como `Error: …` (`ToolTrace.Failed`), não como bloqueio. As checagens rodam em todo caminho nativo depois dos hooks before (o gather nativo da saída estruturada não tinha nenhuma).
+- O filtro de `ModelCall.Tools` é aplicado de verdade: uma chamada a uma tool que não foi oferecida naquele turno recebe a resposta de tool inexistente.
 
 ---
 

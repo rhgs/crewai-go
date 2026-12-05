@@ -22,7 +22,8 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   model call fails. New `ToolTrace.Blocked`, event `hook_blocked`, and the
   exported `Purpose*` and `Hook*` constants. Message edits apply to the
   current call only; edited tool input is re-validated and edited output is
-  re-truncated.
+  re-truncated. A tool a before hook filters out of `ModelCall.Tools`
+  cannot run even if the model calls it (reported as an unknown tool).
 
 ### Changed
 
@@ -38,6 +39,9 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Fixed
 
+- Structured output's native gather phase now checks tool-call arguments
+  against `MaxToolArgsBytes` / `MaxToolArgsDepth` before running a tool, as
+  the native tool-calling loop already did.
 - A `ToolCallingLLM` returning a nil response with no error now fails the
   task with an error instead of panicking.
 - A hierarchical `ManagerAgent` without an `LLM` now falls back to the first

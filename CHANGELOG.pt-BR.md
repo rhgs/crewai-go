@@ -23,7 +23,9 @@ segue o [Versionamento Semantico](https://semver.org/lang/pt-BR/).
   modelo bloqueada falha. Novos `ToolTrace.Blocked`, o evento
   `hook_blocked` e as constantes exportadas `Purpose*` e `Hook*`. Edições
   de mensagens valem só para a chamada atual; a entrada editada da tool é
-  validada de novo e a saída editada é truncada de novo.
+  validada de novo e a saída editada é truncada de novo. Uma tool que um
+  hook before tira de `ModelCall.Tools` não roda nem se o modelo chamá-la
+  (é tratada como tool inexistente).
 
 ### Alterado
 
@@ -38,6 +40,9 @@ segue o [Versionamento Semantico](https://semver.org/lang/pt-BR/).
 
 ### Corrigido
 
+- A fase de gather nativa da saída estruturada agora checa os argumentos das
+  chamadas de tool contra `MaxToolArgsBytes` / `MaxToolArgsDepth` antes de
+  rodar a tool, como o loop de tool calling nativo já fazia.
 - Um `ToolCallingLLM` que devolve resposta nil sem erro agora falha a tarefa
   com erro em vez de dar panic.
 - Um `ManagerAgent` hierárquico sem `LLM` agora cai no primeiro agente (com

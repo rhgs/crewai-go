@@ -268,7 +268,7 @@ func gatherNative(ctx context.Context, a *Agent, t *Task, contextText string, to
 			return strings.Join(steps, "\n"), facts, false, ctx.Err()
 		default:
 		}
-		resp, err := modelCallWithTools(ctx, a, t, PurposeGather, i, messages, specs)
+		resp, offered, err := modelCallWithTools(ctx, a, t, PurposeGather, i, messages, specs)
 		if err != nil {
 			return strings.Join(steps, "\n"), facts, false, fmt.Errorf("agent %q gather: %w", a.Role, err)
 		}
@@ -282,7 +282,7 @@ func gatherNative(ctx context.Context, a *Agent, t *Task, contextText string, to
 		messages = append(messages, Message{Role: RoleAssistant, Content: resp.Content, ToolCalls: resp.ToolCalls})
 		for _, tc := range resp.ToolCalls {
 			name := tc.Function.Name
-			tool, found := findTool(tools, name)
+			tool, found := offeredTool(tools, offered, name)
 			var observation string
 			if !found {
 				observation = fmt.Sprintf("Error: tool %q does not exist.", name)
@@ -407,7 +407,7 @@ func executeStructuredToolCall(ctx context.Context, a *Agent, t *Task, contextTe
 		default:
 		}
 
-		resp, err := modelCallWithTools(ctx, a, t, PurposeStructured, attempt, messages, []ToolSpec{spec})
+		resp, _, err := modelCallWithTools(ctx, a, t, PurposeStructured, attempt, messages, []ToolSpec{spec})
 		if err != nil {
 			return "", fmt.Errorf("agent %q: %w", a.Role, err)
 		}

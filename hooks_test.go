@@ -367,6 +367,29 @@ func TestHooks_NativeTools(t *testing.T) {
 			t.Fatalf("tool input = %q", got)
 		}
 	})
+	t.Run("a filtered tool cannot run even if the model calls it", func(t *testing.T) {
+		var n atomic.Int32
+		llm := &toolLLM{resps: []*crewai.ToolCallResponse{
+			{ToolCalls: []crewai.ToolCall{toolCall("c1", "send", `{}`)}},
+			{Content: "done"},
+		}}
+		a := crewai.NewAgent("A", "g", "b", llm).WithTools(countingTool("send", &n, nil), echoTool())
+		a.ToolMode = crewai.ToolModeNative
+		c := crewai.NewCrew([]*crewai.Agent{a}, []*crewai.Task{crewai.NewTask("d", "e", a)}).
+			WithHooks(crewai.Hooks{BeforeModelCall: func(_ context.Context, mc *crewai.ModelCall) error {
+				mc.Tools = slices.DeleteFunc(mc.Tools, func(s crewai.ToolSpec) bool { return s.Function.Name == "send" })
+				return nil
+			}})
+		out, err := c.Kickoff(context.Background(), nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		tr := out.TasksOutput[0].ToolTraces
+		want := `Error: tool "send" does not exist. Available tools: echo.`
+		if n.Load() != 0 || len(tr) != 1 || !tr[0].Failed || tr[0].Output != want {
+			t.Fatalf("runs=%d traces=%+v", n.Load(), tr)
+		}
+	})
 	t.Run("after model dropping the response fails", func(t *testing.T) {
 		llm := &toolLLM{resps: []*crewai.ToolCallResponse{{Content: "done"}}}
 		a := crewai.NewAgent("A", "g", "b", llm).WithTools(echoTool())
@@ -472,5 +495,51 @@ func TestBlockedError(t *testing.T) {
 		if !errors.Is(tc.err, crewai.ErrBlocked) {
 			t.Errorf("%v is not ErrBlocked", tc.err)
 		}
+	}
+}
+
+// Structured native gather: a filtered tool cannot run, and native
+// arguments are bounds-checked on this path too, with or without hooks.
+func TestHooks_GatherNativeEnforcement(t *testing.T) {
+	deep := strings.Repeat("[", crewai.MaxToolArgsDepth+1)
+	cases := []struct {
+		name  string
+		args  string
+		hooks []crewai.Hooks
+		want  string
+	}{
+		{"deep args, no hooks", deep, nil, "Error:"},
+		{"filtered tool", `{}`, []crewai.Hooks{{BeforeModelCall: func(_ context.Context, mc *crewai.ModelCall) error {
+			mc.Tools = nil
+			return nil
+		}}}, `Error: tool "send" does not exist.`},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			var n atomic.Int32
+			llm := &toolLLM{resps: []*crewai.ToolCallResponse{
+				{ToolCalls: []crewai.ToolCall{toolCall("c1", "send", tc.args)}},
+				{Content: "summary"},
+				{ToolCalls: []crewai.ToolCall{toolCall("c2", "emit_result", `{"name":"go"}`)}},
+			}}
+			a := crewai.NewAgent("A", "g", "b", llm).WithTools(countingTool("send", &n, nil))
+			a.ToolMode = crewai.ToolModeNative
+			task := crewai.NewTask("d", "e", a)
+			so, err := crewai.NewStructuredOutput(json.RawMessage(nameSchema), crewai.WithAllowTools(), crewai.WithToolCall())
+			if err != nil {
+				t.Fatal(err)
+			}
+			task.Structured = so
+			c := crewai.NewCrew([]*crewai.Agent{a}, []*crewai.Task{task}).WithHooks(tc.hooks...)
+			if _, err := c.Kickoff(context.Background(), nil); err != nil {
+				t.Fatal(err)
+			}
+			if n.Load() != 0 {
+				t.Fatalf("tool ran %d times", n.Load())
+			}
+			if got := lastContent(llm.msgs[1]); !strings.HasPrefix(got, tc.want) {
+				t.Fatalf("tool message = %q, want prefix %q", got, tc.want)
+			}
+		})
 	}
 }

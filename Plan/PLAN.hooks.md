@@ -276,7 +276,8 @@ gofmt, vet, `test -race` on Go 1.26.x and 1.27.x, coverage ≥ 90% touched packa
 - `AfterModelCall` on native tool calling may edit or drop `ToolCalls`; each call still goes through the argument checks before a tool runs. Setting `ToolResponse` to nil fails the call.
 - After hooks run for every call that reached the before point, including failed and blocked ones (`Err`, `Blocked`); on an already-blocked call their errors are ignored.
 - A blocked hierarchical manager call fails the Kickoff (fail-closed) instead of falling back to the first agent, which is what any other manager error still does.
-- Edited native tool input that fails the argument checks is reported to the model as `Error: …` (`ToolTrace.Failed`), not as a block.
+- Edited native tool input that fails the argument checks is reported to the model as `Error: …` (`ToolTrace.Failed`), not as a block. The checks run on every native path after the before hooks (structured native gather had none before).
+- Filtering `ModelCall.Tools` is enforced: a tool call naming a tool that was not offered on that turn is answered as an unknown tool.
 
 ---
 
