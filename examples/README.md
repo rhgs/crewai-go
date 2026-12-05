@@ -15,6 +15,7 @@ Each subfolder is a standalone executable program.
 | `events`        | `WithEvents` lifecycle JSON lines (offline mock) | ❌ No |
 | `streaming`     | `WithStream` deltas + Async Task demux (offline mock) | ❌ No |
 | `usage`         | Token usage per task, agent and crew (offline mock) | ❌ No |
+| `hooks`         | Execution hooks: redact prompts, block a tool, approve by policy (offline mock) | ❌ No |
 | `async_tasks`   | `Task.Async` waves under Sequential + `WithContext` merge (offline mock) | ❌ No / ✅ OpenAI |
 | `memory_file`   | `FileStore` JSONL persistence across two Kickoffs (offline) | ❌ No |
 | `memory_embed`  | `AutoEmbed` + cosine Query with mock embedder (offline) | ❌ No |
@@ -47,6 +48,7 @@ go run ./examples/trace_export    # TraceRecorder JSONL
 go run ./examples/events          # WithEvents JSONL
 go run ./examples/streaming       # mock stream demux
 go run ./examples/usage           # token usage totals
+go run ./examples/hooks           # redact / block / approve hooks
 go run ./examples/async_tasks     # Task.Async waves; USE_OPENAI=1 for live
 go run ./examples/memory_file     # FileStore JSONL; MEMORY_DIR optional
 go run ./examples/memory_embed    # AutoEmbed + cosine (mock)

@@ -26,6 +26,11 @@ segue o [Versionamento Semantico](https://semver.org/lang/pt-BR/).
   validada de novo e a saída editada é truncada de novo. Uma tool que um
   hook before tira de `ModelCall.Tools` não roda nem se o modelo chamá-la
   (é tratada como tool inexistente).
+- **Helpers de hooks** (PR 3 de 4): `ForTools(names, h)` restringe os hooks
+  de tool a algumas tools, `ForAgents(roles, h)` restringe todos os pontos a
+  alguns agentes e `RequireApproval(tools, approve)` bloqueia chamadas de
+  tool a menos que uma `ApproveFunc` devolva true (erro, aprovador nil e ctx
+  cancelado também bloqueiam). Novo exemplo offline `examples/hooks`.
 
 ### Alterado
 

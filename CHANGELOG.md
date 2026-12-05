@@ -24,6 +24,11 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   current call only; edited tool input is re-validated and edited output is
   re-truncated. A tool a before hook filters out of `ModelCall.Tools`
   cannot run even if the model calls it (reported as an unknown tool).
+- **Hook helpers** (PR 3 of 4): `ForTools(names, h)` scopes tool hooks to
+  some tools, `ForAgents(roles, h)` scopes all points to some agents, and
+  `RequireApproval(tools, approve)` blocks tool calls unless an
+  `ApproveFunc` returns true (errors, a nil approver and a cancelled ctx
+  block too). New offline example `examples/hooks`.
 
 ### Changed
 
