@@ -2,7 +2,7 @@
 
 > **Languages:** **English** (current) · [Português](PLAN.hooks.pt-BR.md)
 
-> **Status:** **In progress** — decisions confirmed 2026-12-04; PR 1 (choke points) in review. Target: **v1.3.0** (additive).
+> **Status:** **In progress** — decisions confirmed 2026-12-04; PR 1 (choke points) merged (#66); PR 2 (core hooks) in review. Target: **v1.3.0** (additive).
 > **Decisions:** D-H1–D-H12 **confirmed** (§9).
 > **Related:** `executor.go` (ReAct loop, `callLLMTextEvent` / `callLLMPlainEvent`), `toolcall.go` (native tools, `ToolTrace`), `structured.go` (gather + structured capture), `loop.go` (plan / evaluate / rewrite), `crew.go` (manager call, `execute`), `stream.go` (`callLLMText`), `delegation.go` / `memory_tools.go` (tools that reach other agents and stores), `event.go`, `usage.go` (the ctx-chain pattern this plan reuses).
 > **Upstream reference:** CrewAI Python "Execution Hooks" (`crewai.hooks`, `@on(InterceptionPoint.…)`, legacy `@before_llm_call` / `@after_llm_call` / `@before_tool_call` / `@after_tool_call`), docs.crewai.com/en/learn/execution-hooks, llm-hooks, tool-hooks (read 2026-12-04).
@@ -270,10 +270,13 @@ gofmt, vet, `test -race` on Go 1.26.x and 1.27.x, coverage ≥ 90% touched packa
 | **D-H11** | Refactor first | PR 1 funnels every call through choke points before hooks exist | Add hooks at each of ~14 sites |
 | **D-H12** | Streaming | After hooks see the assembled text; streamed deltas are not recalled | Buffer the stream when after hooks exist (defeats streaming) |
 
-### 9.2 Open (spike during PR 1)
+### 9.2 Resolved in PR 2
 
-- Whether `Iteration` is meaningful on every purpose (structured capture / evaluate have none: use 0).
-- Whether `AfterModelCall` on native tool calling should be allowed to drop or edit `ToolCalls` (proposal: yes, validated like provider output).
+- `Iteration` is the loop iteration (react, tools, gather), the repair attempt (structured) or the refinement round (evaluate, rewrite); 0 for plan, answer and manager.
+- `AfterModelCall` on native tool calling may edit or drop `ToolCalls`; each call still goes through the argument checks before a tool runs. Setting `ToolResponse` to nil fails the call.
+- After hooks run for every call that reached the before point, including failed and blocked ones (`Err`, `Blocked`); on an already-blocked call their errors are ignored.
+- A blocked hierarchical manager call fails the Kickoff (fail-closed) instead of falling back to the first agent, which is what any other manager error still does.
+- Edited native tool input that fails the argument checks is reported to the model as `Error: …` (`ToolTrace.Failed`), not as a block.
 
 ---
 

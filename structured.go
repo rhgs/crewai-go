@@ -211,7 +211,7 @@ func gatherReact(ctx context.Context, a *Agent, t *Task, contextText string, too
 			return strings.Join(steps, "\n"), facts, false, ctx.Err()
 		default:
 		}
-		out, err := modelCall(ctx, a, t, purposeGather, i, messages)
+		out, err := modelCall(ctx, a, t, PurposeGather, i, messages)
 		if err != nil {
 			return strings.Join(steps, "\n"), facts, false, fmt.Errorf("agent %q gather: %w", a.Role, err)
 		}
@@ -233,7 +233,7 @@ func gatherReact(ctx context.Context, a *Agent, t *Task, contextText string, too
 			observation = fmt.Sprintf("Error: tool %q does not exist.", action)
 		} else {
 			log.InfoContext(ctx, "tool invoked", "agent", a.Role, "tool", action, "phase", "gather")
-			run := invokeTool(ctx, tool, action, input)
+			run := invokeTool(ctx, a, t, tool, ToolInvocation{Tool: action, Input: input, Iteration: i})
 			observation = run.Output
 			facts = dedupFacts(facts, run.Facts)
 			steps = append(steps, fmt.Sprintf("Tool %s => %s", action, truncateForGather(observation)))
@@ -268,7 +268,7 @@ func gatherNative(ctx context.Context, a *Agent, t *Task, contextText string, to
 			return strings.Join(steps, "\n"), facts, false, ctx.Err()
 		default:
 		}
-		resp, err := modelCallWithTools(ctx, a, t, purposeGather, i, messages, specs)
+		resp, err := modelCallWithTools(ctx, a, t, PurposeGather, i, messages, specs)
 		if err != nil {
 			return strings.Join(steps, "\n"), facts, false, fmt.Errorf("agent %q gather: %w", a.Role, err)
 		}
@@ -289,7 +289,7 @@ func gatherNative(ctx context.Context, a *Agent, t *Task, contextText string, to
 			} else {
 				args := string(tc.Function.Arguments)
 				log.InfoContext(ctx, "tool invoked", "agent", a.Role, "tool", name, "phase", "gather")
-				run := invokeTool(ctx, tool, name, args)
+				run := invokeTool(ctx, a, t, tool, ToolInvocation{Tool: name, CallID: tc.ID, Native: true, Iteration: i, Input: args})
 				observation = run.Output
 				facts = dedupFacts(facts, run.Facts)
 				steps = append(steps, fmt.Sprintf("Tool %s => %s", name, truncateForGather(observation)))
@@ -333,7 +333,7 @@ func executeStructuredJSON(ctx context.Context, a *Agent, t *Task, contextText s
 		default:
 		}
 
-		out, err := modelCall(ctx, a, t, purposeStructured, attempt, messages)
+		out, err := modelCall(ctx, a, t, PurposeStructured, attempt, messages)
 		if err != nil {
 			return "", fmt.Errorf("agent %q: %w", a.Role, err)
 		}
@@ -407,7 +407,7 @@ func executeStructuredToolCall(ctx context.Context, a *Agent, t *Task, contextTe
 		default:
 		}
 
-		resp, err := modelCallWithTools(ctx, a, t, purposeStructured, attempt, messages, []ToolSpec{spec})
+		resp, err := modelCallWithTools(ctx, a, t, PurposeStructured, attempt, messages, []ToolSpec{spec})
 		if err != nil {
 			return "", fmt.Errorf("agent %q: %w", a.Role, err)
 		}

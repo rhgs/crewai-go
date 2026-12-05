@@ -167,12 +167,26 @@ func TestModelCallPurposes(t *testing.T) {
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
 			ev := &llmEvents{}
-			out, err := tc.setup().WithEvents(ev.collect).Kickoff(context.Background(), nil)
+			// Every model call also reaches the hooks (Plan/PLAN.hooks.md §7.1).
+			var hookMu sync.Mutex
+			var hooked []string
+			ctx := crewai.ContextWithHooks(context.Background(), crewai.Hooks{
+				BeforeModelCall: func(_ context.Context, c *crewai.ModelCall) error {
+					hookMu.Lock()
+					defer hookMu.Unlock()
+					hooked = append(hooked, c.Purpose)
+					return nil
+				},
+			})
+			out, err := tc.setup().WithEvents(ev.collect).Kickoff(ctx, nil)
 			if err != nil {
 				t.Fatalf("kickoff: %v", err)
 			}
 			if got := ev.purposes(); !slices.Equal(got, tc.want) {
 				t.Fatalf("purposes = %v, want %v", got, tc.want)
+			}
+			if !slices.Equal(hooked, tc.want) {
+				t.Fatalf("hooked purposes = %v, want %v", hooked, tc.want)
 			}
 			if ev.starts != len(tc.want) {
 				t.Fatalf("llm_call_started = %d, want %d", ev.starts, len(tc.want))

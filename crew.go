@@ -2,6 +2,7 @@ package crewai
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"log/slog"
 	"os"
@@ -146,6 +147,10 @@ type Crew struct {
 	// Set via WithEvents before Kickoff. Concurrent-safe; panics recovered.
 	events EventFunc
 
+	// hooks intercept model and tool calls (Plan/PLAN.hooks.md). Set via
+	// WithHooks before Kickoff; attached inside any hooks already on ctx.
+	hooks []Hooks
+
 	// Tracer captures per-task JSONL records (D-X1). Set via WithTracer
 	// or assign before Kickoff.
 	Tracer *TraceRecorder
@@ -201,6 +206,19 @@ func (c *Crew) WithStream(fn StreamFunc) *Crew {
 // Set BEFORE Kickoff.
 func (c *Crew) WithEvents(fn EventFunc) *Crew {
 	c.events = fn
+	return c
+}
+
+// WithHooks appends execution hooks that intercept every model and tool
+// call of the crew's Kickoffs. Hooks run in the order given; hooks already
+// on the Kickoff ctx (ContextWithHooks) are outer: they run before these on
+// before points and after them on after points. Hooks MAY be called from
+// multiple goroutines and MUST be concurrency-safe; errors and panics block
+// the call (fail-closed). See Hooks.
+//
+// Set BEFORE Kickoff.
+func (c *Crew) WithHooks(h ...Hooks) *Crew {
+	c.hooks = append(c.hooks, h...)
 	return c
 }
 
@@ -459,6 +477,10 @@ func (c *Crew) Kickoff(ctx context.Context, inputs map[string]string) (*CrewOutp
 		ctx = ContextWithKickoffID(ctx, newKickoffID())
 	}
 	ctx = ContextWithEvents(ctx, c.events)
+	// Execution hooks, inside any already on ctx (D-H3).
+	for _, h := range c.hooks {
+		ctx = ContextWithHooks(ctx, h)
+	}
 	// Token usage for the whole Kickoff, split by agent role (D-U4).
 	usage := newAgentUsageCollector()
 	ctx = ContextWithUsage(ctx, usage)
@@ -824,7 +846,10 @@ func (c *Crew) runHierarchical(ctx context.Context) (*CrewOutput, error) {
 		for i, task := range c.Tasks {
 			agent := task.Agent
 			if agent == nil {
-				agent = c.delegate(ctx, manager, task)
+				var err error
+				if agent, err = c.delegate(ctx, manager, task); err != nil {
+					return nil, err
+				}
 			}
 			if agent == nil {
 				return nil, ErrNoAgent
@@ -843,7 +868,10 @@ func (c *Crew) runHierarchical(ctx context.Context) (*CrewOutput, error) {
 	for i, task := range c.Tasks {
 		agent := task.Agent
 		if agent == nil {
-			agent = c.delegate(ctx, manager, task)
+			var err error
+			if agent, err = c.delegate(ctx, manager, task); err != nil {
+				return nil, err
+			}
 		}
 		if agent == nil {
 			return nil, ErrNoAgent
@@ -1260,12 +1288,12 @@ func (c *Crew) resolveManager() (*Agent, error) {
 }
 
 // delegate asks the manager to choose the best agent for the task.
-func (c *Crew) delegate(ctx context.Context, manager *Agent, task *Task) *Agent {
+func (c *Crew) delegate(ctx context.Context, manager *Agent, task *Task) (*Agent, error) {
 	if len(c.Agents) == 0 {
-		return nil
+		return nil, nil
 	}
 	if len(c.Agents) == 1 {
-		return c.Agents[0]
+		return c.Agents[0], nil
 	}
 
 	var b strings.Builder
@@ -1278,28 +1306,32 @@ func (c *Crew) delegate(ctx context.Context, manager *Agent, task *Task) *Agent 
 	b.WriteString("\nRespond ONLY with the exact role of the chosen member, with no other text.")
 
 	// Attribute the manager's tokens to its own role (D-U4).
-	resp, err := modelCall(ContextWithAgentRole(ctx, manager.Role), manager, task, purposeManager, 0, []Message{
+	resp, err := modelCall(ContextWithAgentRole(ctx, manager.Role), manager, task, PurposeManager, 0, []Message{
 		SystemMessage(buildSystemPrompt(manager)),
 		UserMessage(b.String()),
 	})
 	if err != nil {
+		if errors.Is(err, ErrBlocked) {
+			// A hook blocked the manager: fail closed, do not fall back.
+			return nil, fmt.Errorf("manager %q: %w", manager.Role, err)
+		}
 		c.logger.WarnContext(ctx, "delegation failed, using first agent", "error", redactError(err))
-		return c.Agents[0]
+		return c.Agents[0], nil
 	}
 
 	resp = strings.TrimSpace(resp)
 	// Exact match, and on failure, substring match.
 	for _, a := range c.Agents {
 		if strings.EqualFold(strings.TrimSpace(resp), a.Role) {
-			return a
+			return a, nil
 		}
 	}
 	for _, a := range c.Agents {
 		if strings.Contains(strings.ToLower(resp), strings.ToLower(a.Role)) {
-			return a
+			return a, nil
 		}
 	}
-	return c.Agents[0]
+	return c.Agents[0], nil
 }
 
 // agentForIndex chooses an agent for task i when it has no agent.

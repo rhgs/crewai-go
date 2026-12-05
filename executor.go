@@ -72,7 +72,7 @@ func executeTaskDefault(ctx context.Context, a *Agent, t *Task, contextText stri
 
 	// No tools: a single call is enough (streaming path matrix Yes — D-S4).
 	if len(tools) == 0 {
-		out, err := modelCallText(ctx, a, t, purposeAnswer, 0, messages)
+		out, err := modelCallText(ctx, a, t, PurposeAnswer, 0, messages)
 		if err != nil {
 			return "", nil, fmt.Errorf("agent %q: %w", a.Role, err)
 		}
@@ -94,7 +94,7 @@ func executeTaskDefault(ctx context.Context, a *Agent, t *Task, contextText stri
 			Agent:     a.Role,
 			Iteration: i,
 		})
-		out, err := modelCall(ctx, a, t, purposeReact, i, messages)
+		out, err := modelCall(ctx, a, t, PurposeReact, i, messages)
 		if err != nil {
 			return "", collectedFacts, fmt.Errorf("agent %q: %w", a.Role, err)
 		}
@@ -121,7 +121,7 @@ func executeTaskDefault(ctx context.Context, a *Agent, t *Task, contextText stri
 				action, strings.Join(toolNames(tools), ", "))
 		} else {
 			log.InfoContext(ctx, "tool invoked", "agent", a.Role, "tool", action, "input", input)
-			run := invokeTool(ctx, tool, action, input)
+			run := invokeTool(ctx, a, t, tool, ToolInvocation{Tool: action, Input: input, Iteration: i})
 			observation = run.Output
 			collectedFacts = dedupFacts(collectedFacts, run.Facts)
 			emitProgress(ctx, Progress{

@@ -2,7 +2,7 @@
 
 > **Idiomas:** [English](PLAN.hooks.md) · **Português** (atual)
 
-> **Status:** **Em andamento** — decisões confirmadas em 2026-12-04; PR 1 (pontos únicos) em revisão. Alvo: **v1.3.0** (aditiva).
+> **Status:** **Em andamento** — decisões confirmadas em 2026-12-04; PR 1 (pontos únicos) mergeado (#66); PR 2 (hooks no núcleo) em revisão. Alvo: **v1.3.0** (aditiva).
 > **Decisões:** D-H1–D-H12 **confirmadas** (§9).
 > **Relacionados:** `executor.go` (loop ReAct, `callLLMTextEvent` / `callLLMPlainEvent`), `toolcall.go` (tools nativas, `ToolTrace`), `structured.go` (gather + captura estruturada), `loop.go` (plan / evaluate / rewrite), `crew.go` (chamada do gerente, `execute`), `stream.go` (`callLLMText`), `delegation.go` / `memory_tools.go` (tools que alcançam outros agentes e stores), `event.go`, `usage.go` (o padrão de cadeia no ctx que este plano reaproveita).
 > **Referência upstream:** "Execution Hooks" do CrewAI Python (`crewai.hooks`, `@on(InterceptionPoint.…)`, os legados `@before_llm_call` / `@after_llm_call` / `@before_tool_call` / `@after_tool_call`), docs.crewai.com/en/learn/execution-hooks, llm-hooks, tool-hooks (lidos em 2026-12-04).
@@ -270,10 +270,13 @@ gofmt, vet, `test -race` no Go 1.26.x e 1.27.x, cobertura ≥ 90% nos pacotes to
 | **D-H11** | Refatorar antes | PR 1 canaliza toda chamada por pontos únicos antes de existir hook | Pôr hooks em cada um dos ~14 locais |
 | **D-H12** | Streaming | Hooks "after" veem o texto montado; deltas já enviados não voltam | Bufferizar o stream quando houver hooks "after" (anula o streaming) |
 
-### 9.2 Em aberto (spike durante o PR 1)
+### 9.2 Resolvido no PR 2
 
-- Se `Iteration` faz sentido em todo purpose (captura estruturada / evaluate não têm: usar 0).
-- Se o `AfterModelCall` em tool calling nativo pode remover ou editar `ToolCalls` (proposta: sim, validado como a saída do provider).
+- `Iteration` é a iteração do loop (react, tools, gather), a tentativa de reparo (structured) ou a rodada de refinamento (evaluate, rewrite); 0 em plan, answer e manager.
+- O `AfterModelCall` em tool calling nativo pode editar ou remover `ToolCalls`; cada chamada ainda passa pelas checagens de argumentos antes de uma tool rodar. Pôr `ToolResponse` em nil faz a chamada falhar.
+- Os hooks after rodam em toda chamada que chegou ao ponto before, inclusive as que falharam ou foram bloqueadas (`Err`, `Blocked`); numa chamada já bloqueada, os erros deles são ignorados.
+- Uma chamada bloqueada do gerente hierárquico faz o Kickoff falhar (fail-closed) em vez de cair no primeiro agente, que é o que qualquer outro erro do gerente continua fazendo.
+- Uma entrada nativa editada que falha nas checagens de argumentos chega ao modelo como `Error: …` (`ToolTrace.Failed`), não como bloqueio.
 
 ---
 

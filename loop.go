@@ -180,7 +180,7 @@ func (l *AgenticLoop) plan(ctx context.Context, a *Agent, t *Task, contextText s
 		SystemMessage(buildSystemPrompt(a)),
 		UserMessage(buildPlanPrompt(t, contextText)),
 	}
-	out, err := modelCall(ctx, a, t, purposePlan, 0, messages)
+	out, err := modelCall(ctx, a, t, PurposePlan, 0, messages)
 	if err != nil {
 		return "", fmt.Errorf("agent %q: plan: %w", a.Role, err)
 	}
@@ -212,7 +212,7 @@ func (l *AgenticLoop) evaluate(ctx context.Context, a *Agent, t *Task, actualOut
 		UserMessage(prompt),
 	}
 
-	raw, err := modelCall(ctx, evaluator, t, purposeEvaluate, round, messages)
+	raw, err := modelCall(ctx, evaluator, t, PurposeEvaluate, round, messages)
 	if err != nil {
 		return 0, "", fmt.Errorf("evaluator %q: %w", evaluator.Role, err)
 	}
@@ -224,7 +224,7 @@ func (l *AgenticLoop) evaluate(ctx context.Context, a *Agent, t *Task, actualOut
 			SystemMessage(buildSystemPrompt(evaluator)),
 			UserMessage(buildEvalRepairPrompt(raw)),
 		}
-		raw2, err2 := modelCall(ctx, evaluator, t, purposeEvaluate, round, repair)
+		raw2, err2 := modelCall(ctx, evaluator, t, PurposeEvaluate, round, repair)
 		if err2 != nil {
 			return 0, "", fmt.Errorf("evaluator %q: %w", evaluator.Role, err2)
 		}
@@ -246,7 +246,7 @@ func (l *AgenticLoop) rewrite(ctx context.Context, a *Agent, t *Task, previous, 
 		AssistantMessage(previous),
 		UserMessage(refine),
 	}
-	out, err := modelCall(ctx, a, t, purposeRewrite, round, messages)
+	out, err := modelCall(ctx, a, t, PurposeRewrite, round, messages)
 	if err != nil {
 		return "", fmt.Errorf("agent %q: refine: %w", a.Role, err)
 	}
