@@ -2,7 +2,7 @@
 
 > **Languages:** **English** (current) · [Português](PLAN.hooks.pt-BR.md)
 
-> **Status:** **In progress** — decisions confirmed 2026-12-04; PR 1 (choke points) merged (#66); PR 2 (core hooks) in review. Target: **v1.3.0** (additive).
+> **Status:** **In progress** — decisions confirmed 2026-12-04; PR 1 (choke points) merged (#66); PR 2 (core hooks) merged (#67); PR 3 (helpers, example) in review. Target: **v1.3.0** (additive).
 > **Decisions:** D-H1–D-H12 **confirmed** (§9).
 > **Related:** `executor.go` (ReAct loop, `callLLMTextEvent` / `callLLMPlainEvent`), `toolcall.go` (native tools, `ToolTrace`), `structured.go` (gather + structured capture), `loop.go` (plan / evaluate / rewrite), `crew.go` (manager call, `execute`), `stream.go` (`callLLMText`), `delegation.go` / `memory_tools.go` (tools that reach other agents and stores), `event.go`, `usage.go` (the ctx-chain pattern this plan reuses).
 > **Upstream reference:** CrewAI Python "Execution Hooks" (`crewai.hooks`, `@on(InterceptionPoint.…)`, legacy `@before_llm_call` / `@after_llm_call` / `@before_tool_call` / `@after_tool_call`), docs.crewai.com/en/learn/execution-hooks, llm-hooks, tool-hooks (read 2026-12-04).
@@ -275,6 +275,7 @@ gofmt, vet, `test -race` on Go 1.26.x and 1.27.x, coverage ≥ 90% touched packa
 - `Iteration` is the loop iteration (react, tools, gather), the repair attempt (structured) or the refinement round (evaluate, rewrite); 0 for plan, answer and manager.
 - `AfterModelCall` on native tool calling may edit or drop `ToolCalls`; each call still goes through the argument checks before a tool runs. Setting `ToolResponse` to nil fails the call.
 - After hooks run for every call that reached the before point, including failed and blocked ones (`Err`, `Blocked`); on an already-blocked call their errors are ignored.
+- Helpers (PR 3): `ForTools` scopes only the tool points (model points pass through); an empty names/roles list matches nothing. `RequireApproval` with a nil/empty tools list requires approval for every tool (fail-closed); a nil approver, an approver error or a cancelled ctx block (`Source: "approval"`, exported as `ApprovalSource`); the approver signature is the named type `ApproveFunc`.
 - A blocked hierarchical manager call fails the Kickoff (fail-closed) instead of falling back to the first agent, which is what any other manager error still does.
 - Edited native tool input that fails the argument checks is reported to the model as `Error: …` (`ToolTrace.Failed`), not as a block. The checks run on every native path after the before hooks (structured native gather had none before).
 - Filtering `ModelCall.Tools` is enforced: a tool call naming a tool that was not offered on that turn is answered as an unknown tool.

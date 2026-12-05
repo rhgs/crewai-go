@@ -289,3 +289,84 @@ func blockedObservation(tool string, be *BlockedError) string {
 	}
 	return fmt.Sprintf("Tool %q blocked: %s", tool, reason)
 }
+
+// ForTools scopes the tool points of h to the named tools (D-H8): its
+// BeforeToolCall and AfterToolCall run only for calls to these tools. The
+// model points of h are returned unchanged. An empty names list matches no
+// tool.
+func ForTools(names []string, h Hooks) Hooks {
+	match := func(t *ToolInvocation) bool { return slices.Contains(names, t.Tool) }
+	h.BeforeToolCall = scopeTool(h.BeforeToolCall, match)
+	h.AfterToolCall = scopeTool(h.AfterToolCall, match)
+	return h
+}
+
+// ForAgents scopes every point of h to the agents with these roles (D-H8).
+// Calls without an agent role (none today) do not match. An empty roles list
+// matches no agent.
+func ForAgents(roles []string, h Hooks) Hooks {
+	h.BeforeModelCall = scopeModel(h.BeforeModelCall, func(c *ModelCall) bool { return slices.Contains(roles, c.Agent) })
+	h.AfterModelCall = scopeModel(h.AfterModelCall, func(c *ModelCall) bool { return slices.Contains(roles, c.Agent) })
+	h.BeforeToolCall = scopeTool(h.BeforeToolCall, func(t *ToolInvocation) bool { return slices.Contains(roles, t.Agent) })
+	h.AfterToolCall = scopeTool(h.AfterToolCall, func(t *ToolInvocation) bool { return slices.Contains(roles, t.Agent) })
+	return h
+}
+
+func scopeModel(fn ModelHook, match func(*ModelCall) bool) ModelHook {
+	if fn == nil {
+		return nil
+	}
+	return func(ctx context.Context, c *ModelCall) error {
+		if !match(c) {
+			return nil
+		}
+		return fn(ctx, c)
+	}
+}
+
+func scopeTool(fn ToolHook, match func(*ToolInvocation) bool) ToolHook {
+	if fn == nil {
+		return nil
+	}
+	return func(ctx context.Context, t *ToolInvocation) error {
+		if !match(t) {
+			return nil
+		}
+		return fn(ctx, t)
+	}
+}
+
+// ApprovalSource is the BlockedError.Source of calls RequireApproval denies.
+const ApprovalSource = "approval"
+
+// ApproveFunc decides whether a tool call may run. It may wait (stdin, a
+// chat, a queue) but must honour ctx: a cancelled Kickoff cancels ctx. An
+// error blocks the call (fail-closed), as does a nil ApproveFunc.
+type ApproveFunc func(ctx context.Context, t *ToolInvocation) (bool, error)
+
+// RequireApproval returns hooks that block calls to the named tools unless
+// approve returns true (D-H9). A nil or empty tools list requires approval
+// for every tool. The model sees `Tool "<name>" blocked: not approved` and
+// the run continues. approve runs on the goroutine of the tool call, so
+// concurrent tasks may call it concurrently; serialise in approve if needed.
+func RequireApproval(tools []string, approve ApproveFunc) Hooks {
+	return Hooks{BeforeToolCall: func(ctx context.Context, t *ToolInvocation) error {
+		if len(tools) > 0 && !slices.Contains(tools, t.Tool) {
+			return nil
+		}
+		if approve == nil {
+			return Block("no approver configured", ApprovalSource)
+		}
+		ok, err := approve(ctx, t)
+		if err != nil {
+			return &BlockedError{Reason: "approval failed", Source: ApprovalSource, Err: err}
+		}
+		if ctxErr := ctx.Err(); ctxErr != nil {
+			return &BlockedError{Reason: "approval cancelled", Source: ApprovalSource, Err: ctxErr}
+		}
+		if !ok {
+			return Block("not approved", ApprovalSource)
+		}
+		return nil
+	}}
+}
