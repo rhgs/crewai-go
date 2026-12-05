@@ -7,6 +7,26 @@ segue o [Versionamento Semantico](https://semver.org/lang/pt-BR/).
 
 ## [Unreleased]
 
+### Adicionado
+
+- **Hooks de execução** (`Plan/PLAN.hooks.pt-BR.md`, PR 2 de 4): `Hooks` com
+  `BeforeModelCall` / `AfterModelCall` / `BeforeToolCall` /
+  `AfterToolCall` interceptam toda chamada ao modelo e às tools feita pelo
+  núcleo. Os hooks podem observar, editar (`ModelCall.Messages` / `Tools` /
+  `Response` / `ToolResponse`, `ToolInvocation.Input` / `Output`) ou
+  bloquear. Anexe por crew com `Crew.WithHooks` ou por ctx com
+  `ContextWithHooks` (os hooks do ctx são os externos). Fail-closed:
+  qualquer erro ou panic num hook bloqueia. `Block(reason, source)` devolve
+  um `*BlockedError`; todo bloqueio casa com `errors.Is(err, ErrBlocked)`.
+  Uma chamada de tool bloqueada chega ao modelo como
+  `Tool "<name>" blocked: <reason>` e a execução continua; uma chamada ao
+  modelo bloqueada falha. Novos `ToolTrace.Blocked`, o evento
+  `hook_blocked` e as constantes exportadas `Purpose*` e `Hook*`. Edições
+  de mensagens valem só para a chamada atual; a entrada editada da tool é
+  validada de novo e a saída editada é truncada de novo. Uma tool que um
+  hook before tira de `ModelCall.Tools` não roda nem se o modelo chamá-la
+  (é tratada como tool inexistente).
+
 ### Alterado
 
 - **Toda chamada ao modelo emite eventos `llm_call_*`** (`Plan/PLAN.hooks.pt-BR.md`,
@@ -20,6 +40,9 @@ segue o [Versionamento Semantico](https://semver.org/lang/pt-BR/).
 
 ### Corrigido
 
+- A fase de gather nativa da saída estruturada agora checa os argumentos das
+  chamadas de tool contra `MaxToolArgsBytes` / `MaxToolArgsDepth` antes de
+  rodar a tool, como o loop de tool calling nativo já fazia.
 - Um `ToolCallingLLM` que devolve resposta nil sem erro agora falha a tarefa
   com erro em vez de dar panic.
 - Um `ManagerAgent` hierárquico sem `LLM` agora cai no primeiro agente (com

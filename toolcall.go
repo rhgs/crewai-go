@@ -77,11 +77,14 @@ type ToolCallResponse struct {
 
 // ToolTrace records a single tool invocation during native tool execution.
 type ToolTrace struct {
-	Tool     string          `json:"tool"`
-	Args     json.RawMessage `json:"args,omitempty"`
-	Output   string          `json:"output"`
-	Failed   bool            `json:"failed"`
-	Duration time.Duration   `json:"duration"`
+	Tool   string          `json:"tool"`
+	Args   json.RawMessage `json:"args,omitempty"`
+	Output string          `json:"output"`
+	Failed bool            `json:"failed"`
+	// Blocked reports that a hook blocked the call or withheld its result;
+	// Output is then the block message the model saw.
+	Blocked  bool          `json:"blocked,omitempty"`
+	Duration time.Duration `json:"duration"`
 }
 
 // Security constants for native tool calling.
@@ -192,7 +195,7 @@ func executeTaskWithTools(ctx context.Context, a *Agent, t *Task, contextText st
 	tools := effectiveTools(a, t)
 	if len(tools) == 0 {
 		// No tools: same streaming path as ReAct no-tools (D-S4).
-		out, err := modelCallText(ctx, a, t, purposeAnswer, 0, []Message{
+		out, err := modelCallText(ctx, a, t, PurposeAnswer, 0, []Message{
 			SystemMessage(buildSystemPrompt(a)),
 			UserMessage(buildTaskPrompt(t, contextText)),
 		})
@@ -220,7 +223,7 @@ func executeTaskWithTools(ctx context.Context, a *Agent, t *Task, contextText st
 		default:
 		}
 
-		resp, err := modelCallWithTools(ctx, a, t, purposeTools, i, messages, specs)
+		resp, offered, err := modelCallWithTools(ctx, a, t, PurposeTools, i, messages, specs)
 		if err != nil {
 			return "", traces, collectedFacts, fmt.Errorf("agent %q: %w", a.Role, err)
 		}
@@ -260,11 +263,11 @@ func executeTaskWithTools(ctx context.Context, a *Agent, t *Task, contextText st
 				continue
 			}
 
-			tool, found := findTool(tools, tc.Function.Name)
+			tool, found := offeredTool(tools, offered, tc.Function.Name)
 			if !found {
 				trace.Failed = true
 				trace.Output = fmt.Sprintf("Error: tool %q does not exist. Available tools: %s.",
-					tc.Function.Name, strings.Join(toolNames(tools), ", "))
+					tc.Function.Name, strings.Join(offeredNames(offered), ", "))
 				trace.Duration = time.Since(start)
 				traces = append(traces, trace)
 				messages = append(messages, Message{
@@ -278,9 +281,16 @@ func executeTaskWithTools(ctx context.Context, a *Agent, t *Task, contextText st
 
 			log.InfoContext(ctx, "native tool call", "agent", a.Role, "tool", tc.Function.Name, "args", string(tc.Function.Arguments))
 
-			run := invokeTool(ctx, tool, tc.Function.Name, string(tc.Function.Arguments))
+			run := invokeTool(ctx, a, t, tool, ToolInvocation{
+				Tool:      tc.Function.Name,
+				CallID:    tc.ID,
+				Native:    true,
+				Iteration: i,
+				Input:     string(tc.Function.Arguments),
+			})
 			trace.Duration = time.Since(start)
 			trace.Failed = run.Failed
+			trace.Blocked = run.Blocked
 			trace.Output = run.Output
 			collectedFacts = dedupFacts(collectedFacts, run.Facts)
 			emitProgress(ctx, Progress{

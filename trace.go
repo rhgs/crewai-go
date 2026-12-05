@@ -217,6 +217,7 @@ func bodyTools(tr []ToolTrace) []ToolTrace {
 		out[i] = ToolTrace{
 			Tool:     t.Tool,
 			Failed:   t.Failed,
+			Blocked:  t.Blocked,
 			Duration: t.Duration,
 			Output:   redactString(t.Output),
 		}
@@ -250,7 +251,7 @@ func metadataTools(tr []ToolTrace) []ToolTrace {
 	}
 	out := make([]ToolTrace, len(tr))
 	for i, t := range tr {
-		out[i] = ToolTrace{Tool: t.Tool, Failed: t.Failed, Duration: t.Duration}
+		out[i] = ToolTrace{Tool: t.Tool, Failed: t.Failed, Blocked: t.Blocked, Duration: t.Duration}
 	}
 	return out
 }

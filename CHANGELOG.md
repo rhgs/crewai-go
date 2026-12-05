@@ -7,6 +7,24 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Added
+
+- **Execution hooks** (`Plan/PLAN.hooks.md`, PR 2 of 4): `Hooks` with
+  `BeforeModelCall` / `AfterModelCall` / `BeforeToolCall` /
+  `AfterToolCall` intercept every model and tool call the core makes. Hooks
+  can observe, edit (`ModelCall.Messages` / `Tools` / `Response` /
+  `ToolResponse`, `ToolInvocation.Input` / `Output`) or block. Attach them
+  per crew with `Crew.WithHooks` or per ctx with `ContextWithHooks` (ctx
+  hooks are outer). Fail-closed: any hook error or panic blocks.
+  `Block(reason, source)` returns a `*BlockedError`; every block matches
+  `errors.Is(err, ErrBlocked)`. A blocked tool call is reported to the model
+  as `Tool "<name>" blocked: <reason>` and the run continues; a blocked
+  model call fails. New `ToolTrace.Blocked`, event `hook_blocked`, and the
+  exported `Purpose*` and `Hook*` constants. Message edits apply to the
+  current call only; edited tool input is re-validated and edited output is
+  re-truncated. A tool a before hook filters out of `ModelCall.Tools`
+  cannot run even if the model calls it (reported as an unknown tool).
+
 ### Changed
 
 - **Every model call emits `llm_call_*` events** (`Plan/PLAN.hooks.md`, PR 1
@@ -21,6 +39,9 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Fixed
 
+- Structured output's native gather phase now checks tool-call arguments
+  against `MaxToolArgsBytes` / `MaxToolArgsDepth` before running a tool, as
+  the native tool-calling loop already did.
 - A `ToolCallingLLM` returning a nil response with no error now fails the
   task with an error instead of panicking.
 - A hierarchical `ManagerAgent` without an `LLM` now falls back to the first

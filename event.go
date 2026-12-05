@@ -29,6 +29,7 @@ const (
 	EventFlowCompleted     = "flow_completed"
 	EventFlowStepStarted   = "flow_step_started"
 	EventFlowStepCompleted = "flow_step_completed"
+	EventHookBlocked       = "hook_blocked" // Attrs: point, reason, source, tool
 )
 
 // CrewEvent is an exportable lifecycle record. Default fields are
