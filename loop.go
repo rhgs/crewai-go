@@ -132,7 +132,7 @@ func (l *AgenticLoop) Run(ctx context.Context, a *Agent, t *Task, contextText st
 
 		// Evaluate phase.
 		emitEvent(ctx, CrewEvent{Type: EventLoopPhase, Task: taskLabel(t, 0), Agent: a.Role, Phase: "evaluate", Iteration: round})
-		score, feedback, err := l.evaluate(ctx, a, t, output)
+		score, feedback, err := l.evaluate(ctx, a, t, output, round)
 		if err != nil {
 			return "", allFacts, err
 		}
@@ -152,7 +152,7 @@ func (l *AgenticLoop) Run(ctx context.Context, a *Agent, t *Task, contextText st
 			// re-running tools. The rewritten output is re-evaluated on the
 			// next iteration.
 			emitEvent(ctx, CrewEvent{Type: EventLoopPhase, Task: taskLabel(t, 0), Agent: a.Role, Phase: "rewrite", Iteration: round})
-			output, err = l.rewrite(ctx, a, t, output, refine)
+			output, err = l.rewrite(ctx, a, t, output, refine, round)
 			if err != nil {
 				return "", allFacts, err
 			}
@@ -180,7 +180,7 @@ func (l *AgenticLoop) plan(ctx context.Context, a *Agent, t *Task, contextText s
 		SystemMessage(buildSystemPrompt(a)),
 		UserMessage(buildPlanPrompt(t, contextText)),
 	}
-	out, err := a.LLM.Call(ctx, messages)
+	out, err := modelCall(ctx, a, t, purposePlan, 0, messages)
 	if err != nil {
 		return "", fmt.Errorf("agent %q: plan: %w", a.Role, err)
 	}
@@ -191,7 +191,7 @@ func (l *AgenticLoop) plan(ctx context.Context, a *Agent, t *Task, contextText s
 // evaluator agent's LLM if set, otherwise the executing agent's LLM. The
 // evaluation is a pure LLM call — it never goes through executeTask or any
 // loop.
-func (l *AgenticLoop) evaluate(ctx context.Context, a *Agent, t *Task, actualOutput string) (int, string, error) {
+func (l *AgenticLoop) evaluate(ctx context.Context, a *Agent, t *Task, actualOutput string, round int) (int, string, error) {
 	evaluator := l.Evaluator
 	if evaluator == nil {
 		evaluator = a
@@ -212,7 +212,7 @@ func (l *AgenticLoop) evaluate(ctx context.Context, a *Agent, t *Task, actualOut
 		UserMessage(prompt),
 	}
 
-	raw, err := evaluator.LLM.Call(ctx, messages)
+	raw, err := modelCall(ctx, evaluator, t, purposeEvaluate, round, messages)
 	if err != nil {
 		return 0, "", fmt.Errorf("evaluator %q: %w", evaluator.Role, err)
 	}
@@ -224,7 +224,7 @@ func (l *AgenticLoop) evaluate(ctx context.Context, a *Agent, t *Task, actualOut
 			SystemMessage(buildSystemPrompt(evaluator)),
 			UserMessage(buildEvalRepairPrompt(raw)),
 		}
-		raw2, err2 := evaluator.LLM.Call(ctx, repair)
+		raw2, err2 := modelCall(ctx, evaluator, t, purposeEvaluate, round, repair)
 		if err2 != nil {
 			return 0, "", fmt.Errorf("evaluator %q: %w", evaluator.Role, err2)
 		}
@@ -239,14 +239,14 @@ func (l *AgenticLoop) evaluate(ctx context.Context, a *Agent, t *Task, actualOut
 
 // rewrite asks the model to revise the previous output using the feedback,
 // without re-running tools.
-func (l *AgenticLoop) rewrite(ctx context.Context, a *Agent, t *Task, previous, refine string) (string, error) {
+func (l *AgenticLoop) rewrite(ctx context.Context, a *Agent, t *Task, previous, refine string, round int) (string, error) {
 	messages := []Message{
 		SystemMessage(buildSystemPrompt(a)),
 		UserMessage(buildTaskPrompt(t, "")),
 		AssistantMessage(previous),
 		UserMessage(refine),
 	}
-	out, err := a.LLM.Call(ctx, messages)
+	out, err := modelCall(ctx, a, t, purposeRewrite, round, messages)
 	if err != nil {
 		return "", fmt.Errorf("agent %q: refine: %w", a.Role, err)
 	}

@@ -7,6 +7,24 @@ segue o [Versionamento Semantico](https://semver.org/lang/pt-BR/).
 
 ## [Unreleased]
 
+### Alterado
+
+- **Toda chamada ao modelo emite eventos `llm_call_*`** (`Plan/PLAN.hooks.pt-BR.md`,
+  PR 1 de 4): as chamadas ao modelo e às tools agora passam por pontos únicos
+  internos, então o tool calling nativo, a saída estruturada (gather e
+  captura), o loop agêntico (plan, evaluate, rewrite) e o gerente hierárquico
+  emitem `llm_call_started` / `llm_call_completed` com atributos de uso, como
+  o caminho ReAct já fazia. O novo `Attrs["purpose"]` desses eventos diz qual
+  é a chamada (`react`, `answer`, `tools`, `gather`, `structured`, `plan`,
+  `evaluate`, `rewrite`, `manager`). Quem conta eventos vai ver mais deles.
+
+### Corrigido
+
+- Um `ToolCallingLLM` que devolve resposta nil sem erro agora falha a tarefa
+  com erro em vez de dar panic.
+- Um `ManagerAgent` hierárquico sem `LLM` agora cai no primeiro agente (com
+  aviso) em vez de dar panic.
+
 ## [v1.2.0] — 2026-12-04
 
 ### Adicionado

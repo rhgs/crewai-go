@@ -303,6 +303,12 @@ metadados (`CrewEvent`): kickoff, task/stage/wave, `llm_call_*`,
 Runs de Flow emitem `flow_started` / `flow_step_*` / `flow_completed` via
 `Flow.WithEvents` (mesmo tipo `CrewEvent`, só metadados).
 
+Toda chamada ao modelo feita pela crew emite um par `llm_call_started` /
+`llm_call_completed`. `Attrs["purpose"]` diz qual é: `react`, `answer`,
+`tools` (tool calling nativo), `gather` / `structured` (saída estruturada),
+`plan` / `evaluate` / `rewrite` (loop agêntico) ou `manager` (delegação
+hierárquica); `Attrs["model"]` e as chaves de uso de tokens vêm junto.
+
 ```go
 crew.WithEvents(func(ev crewai.CrewEvent) {
     fmt.Println(ev.Type, ev.Task, ev.KickoffID)

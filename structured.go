@@ -211,7 +211,7 @@ func gatherReact(ctx context.Context, a *Agent, t *Task, contextText string, too
 			return strings.Join(steps, "\n"), facts, false, ctx.Err()
 		default:
 		}
-		out, err := a.LLM.Call(ctx, messages)
+		out, err := modelCall(ctx, a, t, purposeGather, i, messages)
 		if err != nil {
 			return strings.Join(steps, "\n"), facts, false, fmt.Errorf("agent %q gather: %w", a.Role, err)
 		}
@@ -233,15 +233,9 @@ func gatherReact(ctx context.Context, a *Agent, t *Task, contextText string, too
 			observation = fmt.Sprintf("Error: tool %q does not exist.", action)
 		} else {
 			log.InfoContext(ctx, "tool invoked", "agent", a.Role, "tool", action, "phase", "gather")
-			result, callErr := tool.Call(ctx, input)
-			if callErr != nil {
-				observation = fmt.Sprintf("Error running tool %q: %v", action, callErr)
-			} else {
-				observation = truncateToolOutput(result)
-				if fs, ok := tool.(FactSource); ok {
-					facts = dedupFacts(facts, fs.Facts())
-				}
-			}
+			run := invokeTool(ctx, tool, action, input)
+			observation = run.Output
+			facts = dedupFacts(facts, run.Facts)
 			steps = append(steps, fmt.Sprintf("Tool %s => %s", action, truncateForGather(observation)))
 		}
 		messages = append(messages, UserMessage("Observation: "+observation))
@@ -251,8 +245,7 @@ func gatherReact(ctx context.Context, a *Agent, t *Task, contextText string, too
 }
 
 func gatherNative(ctx context.Context, a *Agent, t *Task, contextText string, tools []Tool, log *slog.Logger) (string, []Fact, bool, error) {
-	tcll, ok := a.LLM.(ToolCallingLLM)
-	if !ok {
+	if _, ok := a.LLM.(ToolCallingLLM); !ok {
 		return "", nil, false, ErrNativeToolsUnsupported
 	}
 	maxIter := a.MaxIterations
@@ -275,7 +268,7 @@ func gatherNative(ctx context.Context, a *Agent, t *Task, contextText string, to
 			return strings.Join(steps, "\n"), facts, false, ctx.Err()
 		default:
 		}
-		resp, err := tcll.CallWithTools(ctx, messages, specs)
+		resp, err := modelCallWithTools(ctx, a, t, purposeGather, i, messages, specs)
 		if err != nil {
 			return strings.Join(steps, "\n"), facts, false, fmt.Errorf("agent %q gather: %w", a.Role, err)
 		}
@@ -296,15 +289,9 @@ func gatherNative(ctx context.Context, a *Agent, t *Task, contextText string, to
 			} else {
 				args := string(tc.Function.Arguments)
 				log.InfoContext(ctx, "tool invoked", "agent", a.Role, "tool", name, "phase", "gather")
-				result, callErr := tool.Call(ctx, args)
-				if callErr != nil {
-					observation = fmt.Sprintf("Error running tool %q: %v", name, callErr)
-				} else {
-					observation = truncateToolOutput(result)
-					if fs, ok := tool.(FactSource); ok {
-						facts = dedupFacts(facts, fs.Facts())
-					}
-				}
+				run := invokeTool(ctx, tool, name, args)
+				observation = run.Output
+				facts = dedupFacts(facts, run.Facts)
 				steps = append(steps, fmt.Sprintf("Tool %s => %s", name, truncateForGather(observation)))
 			}
 			messages = append(messages, Message{
@@ -346,7 +333,7 @@ func executeStructuredJSON(ctx context.Context, a *Agent, t *Task, contextText s
 		default:
 		}
 
-		out, err := callLLMPlainEvent(ctx, a, t, messages, attempt)
+		out, err := modelCall(ctx, a, t, purposeStructured, attempt, messages)
 		if err != nil {
 			return "", fmt.Errorf("agent %q: %w", a.Role, err)
 		}
@@ -391,8 +378,7 @@ func executeStructuredJSON(ctx context.Context, a *Agent, t *Task, contextText s
 // the tool. After RepairMax failed attempts, returns
 // ErrRepairBudgetExceeded.
 func executeStructuredToolCall(ctx context.Context, a *Agent, t *Task, contextText string, schema json.RawMessage, repairMax int, log *slog.Logger) (string, error) {
-	tcll, ok := a.LLM.(ToolCallingLLM)
-	if !ok {
+	if _, ok := a.LLM.(ToolCallingLLM); !ok {
 		return "", ErrToolCallStructuredUnsupported
 	}
 
@@ -421,7 +407,7 @@ func executeStructuredToolCall(ctx context.Context, a *Agent, t *Task, contextTe
 		default:
 		}
 
-		resp, err := tcll.CallWithTools(ctx, messages, []ToolSpec{spec})
+		resp, err := modelCallWithTools(ctx, a, t, purposeStructured, attempt, messages, []ToolSpec{spec})
 		if err != nil {
 			return "", fmt.Errorf("agent %q: %w", a.Role, err)
 		}

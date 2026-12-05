@@ -7,6 +7,25 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Changed
+
+- **Every model call emits `llm_call_*` events** (`Plan/PLAN.hooks.md`, PR 1
+  of 4): model and tool calls now go through single internal choke points,
+  so native tool calling, structured output (gather and capture), the
+  agentic loop (plan, evaluate, rewrite) and the hierarchical manager emit
+  `llm_call_started` / `llm_call_completed` with usage attributes, as the
+  ReAct path already did. New `Attrs["purpose"]` on these events names the
+  call (`react`, `answer`, `tools`, `gather`, `structured`, `plan`,
+  `evaluate`, `rewrite`, `manager`). Consumers that count events will see
+  more of them.
+
+### Fixed
+
+- A `ToolCallingLLM` returning a nil response with no error now fails the
+  task with an error instead of panicking.
+- A hierarchical `ManagerAgent` without an `LLM` now falls back to the first
+  agent (with a warning) instead of panicking.
+
 ## [v1.2.0] — 2026-12-04
 
 ### Added

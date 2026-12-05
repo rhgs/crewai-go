@@ -125,6 +125,9 @@ func AllFactsProvenanced(facts []Fact) error {
 // PayloadHash (keeping the first occurrence). Facts with an empty
 // PayloadHash are skipped.
 func dedupFacts(existing []Fact, newFacts []Fact) []Fact {
+	if len(newFacts) == 0 {
+		return existing
+	}
 	seen := make(map[string]bool, len(existing))
 	for _, f := range existing {
 		seen[f.PayloadHash] = true

@@ -2,8 +2,8 @@
 
 > **Idiomas:** [English](PLAN.hooks.md) · **Português** (atual)
 
-> **Status:** **Rascunho** (2026-12-04). Alvo: **v1.3.0** (aditiva).
-> **Decisões:** D-H1–D-H12 propostas (§9) — confirmar antes do código da Fase 1.
+> **Status:** **Em andamento** — decisões confirmadas em 2026-12-04; PR 1 (pontos únicos) em revisão. Alvo: **v1.3.0** (aditiva).
+> **Decisões:** D-H1–D-H12 **confirmadas** (§9).
 > **Relacionados:** `executor.go` (loop ReAct, `callLLMTextEvent` / `callLLMPlainEvent`), `toolcall.go` (tools nativas, `ToolTrace`), `structured.go` (gather + captura estruturada), `loop.go` (plan / evaluate / rewrite), `crew.go` (chamada do gerente, `execute`), `stream.go` (`callLLMText`), `delegation.go` / `memory_tools.go` (tools que alcançam outros agentes e stores), `event.go`, `usage.go` (o padrão de cadeia no ctx que este plano reaproveita).
 > **Referência upstream:** "Execution Hooks" do CrewAI Python (`crewai.hooks`, `@on(InterceptionPoint.…)`, os legados `@before_llm_call` / `@after_llm_call` / `@before_tool_call` / `@after_tool_call`), docs.crewai.com/en/learn/execution-hooks, llm-hooks, tool-hooks (lidos em 2026-12-04).
 > **Restrições:** zero dependências externas; **v1.x é aditiva** — nenhuma mudança em `LLM`, `ToolCallingLLM`, `StreamingLLM`, `Tool` ou qualquer assinatura exportada. Gates de qualidade: cobertura ≥ 90% nos pacotes tocados, sem race, docs EN + pt-BR, CHANGELOG.
@@ -81,7 +81,7 @@ type ModelCall struct {
     Agent     string        // papel no ctx
     Task      string        // rótulo da task, "" fora de uma task
     Model     string
-    Purpose   string        // "react", "answer", "tools", "structured", "plan", "evaluate", "rewrite", "manager" (D-H7)
+    Purpose   string        // "react", "answer", "tools", "gather", "structured", "plan", "evaluate", "rewrite", "manager" (D-H7)
     Iteration int
     Messages  []Message     // cópia; edições valem só para esta chamada (D-H6)
     Tools     []ToolSpec    // só em chamadas de tool calling nativo; pode ser filtrado
