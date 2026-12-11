@@ -15,6 +15,7 @@ Cada subpasta é um programa executável independente.
 | `events`        | Lifecycle `WithEvents` em JSON lines (mock offline) | ❌ Não |
 | `streaming`     | Deltas `WithStream` + demux de Task Async (mock offline) | ❌ Não |
 | `usage`         | Uso de tokens por tarefa, agente e crew (mock offline) | ❌ Não |
+| `hooks`         | Hooks de execução: redigir prompts, bloquear uma tool, aprovar por política (mock offline) | ❌ Não |
 | `async_tasks`   | Waves `Task.Async` sob Sequential + merge com `WithContext` (mock offline) | ❌ Não / ✅ OpenAI |
 | `memory_file`   | Persistência `FileStore` JSONL entre dois Kickoffs (offline) | ❌ Não |
 | `memory_embed`  | `AutoEmbed` + Query por cosseno com embedder mock (offline) | ❌ Não |
@@ -47,6 +48,7 @@ go run ./examples/trace_export    # TraceRecorder JSONL
 go run ./examples/events          # WithEvents JSONL
 go run ./examples/streaming       # demux de stream mock
 go run ./examples/usage           # totais de uso de tokens
+go run ./examples/hooks           # hooks de redação / bloqueio / aprovação
 go run ./examples/async_tasks     # waves Task.Async; USE_OPENAI=1 para live
 go run ./examples/memory_file     # FileStore JSONL; MEMORY_DIR opcional
 go run ./examples/memory_embed    # AutoEmbed + cosseno (mock)
