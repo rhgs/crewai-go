@@ -118,7 +118,7 @@ crewai (root)          Agent, Task, Crew, Process, Tool, Memory/MemoryStore/Memo
 
 | Metric | Value |
 |---------|-------|
-| Latest release | **v1.3.0** (2026-12-11) — execution hooks (PRs #66–#69) |
+| Latest release | **v1.3.0** (2026-12-11) — execution hooks (PRs #66–#70) |
 | Previous release | v1.2.0 (2026-12-04) — token usage accounting (PRs #61–#63) |
 | Go LOC (approx.) | ~25k+ |
 | External dependencies | 0 (stdlib) |
@@ -214,11 +214,12 @@ priority (highest impact / lowest effort first):
     Test badges added to README EN/PT.
   - [x] Tag `v0.1.0` — **published (2026-08-04)** with a bilingual CHANGELOG.
   - [x] **Toolchain pin for stdlib CVEs** — `go.mod` declares
-    `toolchain go1.26.11`, language `go 1.26` (since v1.1.0). CI matrix runs
+    `toolchain go1.26.12`, language `go 1.26` (since v1.1.0). CI matrix runs
     `1.26.x` and `1.27.x` with `GOTOOLCHAIN=local`, so each job really tests
     its own version. The pre-commit hook runs `govulncheck` pinned to
-    `go1.26.11`. **2026-12-04:** moved off the EOL 1.24/1.25 lines — see
-    `Plan/PLAN.go-upgrade.md` (Phases 1–4).
+    `go1.26.12`. **2026-12-04:** moved off the EOL 1.24/1.25 lines — see
+    `Plan/PLAN.go-upgrade.md` (Phases 1–4). **2026-12-11:** `go1.26.11` →
+    `go1.26.12` for GO-2026-7049/7051/7052 (`net/http`), in v1.3.0.
 - [x] **Confirm module path** (`github.com/rodolphosa/crewai-go` → final
   destination) and update import paths in examples/docs. **Resolved (2026-08-04).**
 - [x] **Document `go vet` and `-race` in CI** (tests already use concurrency).
@@ -249,7 +250,7 @@ Scans on Go 1.24.4 reported multiple stdlib issues (crypto/tls, crypto/x509,
 etc.) on provider/MCP TLS paths. **Mitigation (v0.5.0 hygiene):**
 `toolchain go1.24.9` in `go.mod`; CI uses `1.24.x`. No vulnerability in
 project application code. Re-scan after local SDK upgrades. **Superseded
-(2026-12-04):** toolchain `go1.26.11`, `govulncheck` clean — see
+(2026-12-04):** toolchain `go1.26.11` (`go1.26.12` since 2026-12-11), `govulncheck` clean — see
 `Plan/PLAN.go-upgrade.md`.
 
 ### Manual code review — points of attention
@@ -358,7 +359,7 @@ unless explicitly accepted).
 | Shipped (memory-async P3) | **M5** `recall_memory` / `remember` | Opt-in `EnableMemoryTools` (D-MT1–D-MT5) |
 | Shipped (memory-async P3) | **A5** `Process=DAG` alias | `const DAG = Sequential` + `WithAsyncAll` (D-A7) |
 | P1 (v1.2.0) | **Token usage accounting** | **Shipped in v1.2.0** (PRs #61–#63): [`PLAN.usage.md`](PLAN.usage.md) — `ReportUsage` context channel, totals on `TaskOutput` / `CrewOutput`, D-U1–D-U10 |
-| P1 (v1.3.0) | **Execution hooks** | **Shipped in v1.3.0** (PRs #66–#69): [`PLAN.hooks.md`](PLAN.hooks.md) — before/after model and tool call, fail-closed blocking, `RequireApproval`, D-H1–D-H12 |
+| P1 (v1.3.0) | **Execution hooks** | **Shipped in v1.3.0** (PRs #66–#70): [`PLAN.hooks.md`](PLAN.hooks.md) — before/after model and tool call, fail-closed blocking, `RequireApproval`, D-H1–D-H12 |
 
 ## 7. Open decisions
 

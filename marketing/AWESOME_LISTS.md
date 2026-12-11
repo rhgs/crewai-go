@@ -9,7 +9,7 @@
 - **Repo:** https://github.com/rhgs/crewai-go
 - **Category:** Artificial Intelligence
 - **Why it fits:** Multi-agent orchestration framework, stdlib only, stable v1
-  API (v1.2.0), actively maintained (CI green on Go 1.26 and 1.27, ~94% test
+  API (v1.3.0), actively maintained (CI green on Go 1.26 and 1.27, ~94% test
   coverage, gated at 90% in CI, `-race` clean).
 - **Differentiator vs. existing entries:** a multi-agent framework with
   **zero external dependencies** (`go.mod` has no `require` lines), where
@@ -29,7 +29,7 @@
 
 ```diff
 @@ Agent / Orchestration @@
-+ - [crewai-go](https://github.com/rhgs/crewai-go) - Idiomatic Go port of CrewAI. Sequential, Hierarchical and Staged processes; ReAct + native tool calling; MCP tools; typed flows; streaming; per-agent token usage. Zero dependencies.
++ - [crewai-go](https://github.com/rhgs/crewai-go) - Idiomatic Go port of CrewAI. Sequential, Hierarchical and Staged processes; ReAct + native tool calling; MCP tools; typed flows; streaming; per-agent token usage; fail-closed execution hooks. Zero dependencies.
 ```
 
 ---
@@ -40,7 +40,7 @@
 
 ```diff
 @@ Frameworks / Multi-agent @@
-+ - [crewai-go](https://github.com/rhgs/crewai-go) - Go port of CrewAI. Agents, tasks, crews, processes (sequential / hierarchical / staged), typed flows, MCP tools, token usage accounting. Web search, guardrails, structured output, facts & provenance. Zero dependencies (stdlib only).
++ - [crewai-go](https://github.com/rhgs/crewai-go) - Go port of CrewAI. Agents, tasks, crews, processes (sequential / hierarchical / staged), typed flows, MCP tools, token usage accounting, execution hooks with human-in-the-loop approval. Web search, guardrails, structured output, facts & provenance. Zero dependencies (stdlib only).
 ```
 
 ---

@@ -19,7 +19,7 @@ O inglês [`DECISIONS.md`](DECISIONS.md) é a fonte autoritativa se houver diver
 | **Opções** | Alternativas consideradas. |
 | **Entregue** | Release/PR que implementou (se houver). |
 
-**Famílias de ID:** D1–D7 (security v0.5), D-M\* (memory), D-A\* (async), G\* (gaps memory-async), D-S\* (streaming), D-C\* (events), D-J\* (JSON Schema), D-JT\* (spikes de format), D-MT\* (tools de memória / M5), D-ST\* (stream parcial de tool-call), D-JE\* (unevaluated\*), D-XA\* (OAuth xAI), D-F/T/Y/X\* (trens P3), P-\* (produto/roadmap).
+**Famílias de ID:** D1–D7 (security v0.5), D-M\* (memory), D-A\* (async), G\* (gaps memory-async), D-S\* (streaming), D-C\* (events), D-J\* (JSON Schema), D-JT\* (spikes de format), D-MT\* (tools de memória / M5), D-ST\* (stream parcial de tool-call), D-JE\* (unevaluated\*), D-XA\* (OAuth xAI), D-F/T/Y/X\* (trens P3), D-U\* (uso de tokens), D-H\* (hooks de execução), P-\* (produto/roadmap).
 
 ---
 
@@ -251,6 +251,48 @@ Fechados nesta rodada (P3 Fase 0 restante, 2026-09-16):
 | **D-X7** | Concorrência | mutex | **mutex** | closed | trace.go | |
 | **D-X8** | Wave async | fold order vs conclusão | **fold order + KickoffID + wave** | closed | crew.go | |
 
+## 7C. Uso de tokens (D-U1–D-U10) — fechadas 2026-12-04 · v1.2.0
+
+Fonte: [`PLAN.usage.pt-BR.md`](PLAN.usage.pt-BR.md) §9. PRs #61–#64.
+
+| ID | Pergunta | Opções | Escolha | Status | Entregue | Notas |
+|----|----------|--------|---------|--------|----------|-------|
+| **D-U1** | Como os providers reportam | (A) sink no context `ReportUsage(ctx, u)` (B) interface opcional `UsageLLM` devolvendo uso por chamada (C) método `LastUsage()` no cliente | **A** | fechada | v1.2.0 | não muda interface, sobrevive a wrappers, é seguro com concorrência. (C) tem race com waves Async; (B) exige um método paralelo para cada estilo de chamada. |
+| **D-U2** | Formato do coletor | (A) `*UsageCollector` concreto (B) interface `UsageSink` | **A** | fechada | v1.2.0 | mais simples; um app que precise de tratamento próprio lê `Total()` ou escuta os eventos. |
+| **D-U3** | `TotalTokens` e cache | (A) entrada + saída (B) entrada + saída + escrita de cache | **A** | fechada | v1.2.0 | com `CacheReadTokens` documentado como parte da entrada e `CacheWriteTokens` reportado à parte (a Anthropic cobra por cima). Bate com o "total" de cada provider. |
+| **D-U4** | Chave do agent | (A) `Agent.Role` (B) identidade do ponteiro (C) novo `Agent.ID` | **A** | fechada | v1.2.0 | o role já é a chave legível em eventos e saídas; roles repetidos somam juntos (documentado). |
+| **D-U5** | Formato do evento | (A) chaves em `Attrs` (B) novo campo `CrewEvent.Usage` | **A** | fechada | v1.2.0 | mantém `CrewEvent` estável; o JSON continua plano. |
+| **D-U6** | Chamadas que falham | (A) contar o que o provider reportou (B) contar só saídas bem-sucedidas | **A** | fechada | v1.2.0 | reflete a cobrança. |
+| **D-U7** | Uso em stream na OpenAI | (A) ligado por padrão + opção para desligar (B) desligado por padrão | **A** | fechada | v1.2.0 | senão crews com streaming mostram uso zero; a opção serve para gateways que rejeitam `stream_options`. |
+| **D-U8** | Custo / preço | (A) fora do núcleo (B) tabela de preços no núcleo | **A** | fechada | v1.2.0 | preços mudam; o app multiplica o `Usage` pela própria tabela. |
+| **D-U9** | Totais de Flow | (A) `FlowResult.Usage` (B) nenhum | **A** | fechada | v1.2.0 | barato, mesmo coletor. |
+| **D-U10** | Exportação de traces | (A) `TaskTraceRecord.Usage` sempre (B) só com bodies | **A** | fechada | v1.2.0 | é metadado, não conteúdo. |
+
+**Follow-up aberto:** se Groq e Ollama `/v1` aceitam `stream_options` (padrão do D-U7). OrcaRouter confirmado em 2026-12-04; opt-out `WithStreamUsage(false)`.
+
+---
+
+## 7D. Hooks de execução (D-H1–D-H12) — fechadas 2026-12-04 · v1.3.0
+
+Fonte: [`PLAN.hooks.pt-BR.md`](PLAN.hooks.pt-BR.md) §9 (§9.2 detalhes de implementação, §9.3 correções da revisão pré-release). PRs #66–#70.
+
+| ID | Pergunta | Escolha | Alternativa rejeitada | Status | Entregue | Notas |
+|----|----------|---------|-----------------------|--------|----------|-------|
+| **D-H1** | Pontos de interceptação | Quatro: antes/depois de modelo, antes/depois de tool | Catálogo completo do `@on` do Python (fronteiras, passos) — §12 | fechada | v1.3.0 |  |
+| **D-H2** | Escopo | Por crew (`WithHooks`) e por ctx (`ContextWithHooks`); sem registro global | Registro global (padrão do Python) — estado de processo, vazamento entre testes | fechada | v1.3.0 |  |
+| **D-H3** | Ordem | Ordem de registro; ctx (externo) antes da crew (interno) nos pontos "before", invertida nos "after" | Ordem de registro plana nos dois | fechada | v1.3.0 |  |
+| **D-H4** | Mecanismo de bloqueio | Devolver um erro; `Block(reason, source)` / `*BlockedError`, `errors.Is(err, ErrBlocked)` | `return false` (legado do Python) — sem motivo | fechada | v1.3.0 |  |
+| **D-H5** | Erros / panics de hooks | **Fail-closed**: bloqueia | Fail-open (Python) | fechada | v1.3.0 | Ampliada na revisão (PR #70): erros nil tipados e bloqueios dentro de coworkers delegados também são fail-closed |
+| **D-H6** | Edições em mensagens | Valem só para esta chamada (hooks recebem cópia) | Persistir na conversa (o Python altera no lugar) | fechada | v1.3.0 |  |
+| **D-H7** | Campo `Purpose` | Constantes string exportadas (`PurposeReact`, …) para os hooks pularem chamadas do avaliador/gerente | Sem purpose; hooks deduzem pelas mensagens | fechada | v1.3.0 |  |
+| **D-H8** | Restrição de escopo | Wrappers `ForTools` / `ForAgents` | Campos de filtro em `Hooks` | fechada | v1.3.0 | O `ForAgents` também casa com chamadas delegadas (`DelegatedBy`, PR #70) |
+| **D-H9** | Humano no loop | `RequireApproval` com func da app; sem prompt embutido | `request_human_input` no contexto (Python) | fechada | v1.3.0 |  |
+| **D-H10** | Telemetria | Só o evento `hook_blocked` | Evento por despacho (`HookDispatchedEvent` do Python) — ruidoso | fechada | v1.3.0 |  |
+| **D-H11** | Refatorar antes | PR 1 canaliza toda chamada por pontos únicos antes de existir hook | Pôr hooks em cada um dos ~14 locais | fechada | v1.3.0 |  |
+| **D-H12** | Streaming | Hooks "after" veem o texto montado; deltas já enviados não voltam | Bufferizar o stream quando houver hooks "after" (anula o streaming) | fechada | v1.3.0 |  |
+
+---
+
 ## 8. Escolhas de produto permanentes (P-*)
 
 | ID | Pergunta | Opções | Escolha | Status |
@@ -269,7 +311,7 @@ Fechados nesta rodada (P3 Fase 0 restante, 2026-09-16):
 
 Itens adiados/abertos com condições de desbloqueio e IDs pré-alocados: [`PLAN.deferred-backlog.pt-BR.md`](PLAN.deferred-backlog.pt-BR.md) ([EN](PLAN.deferred-backlog.md)).
 
-Nada em D1–D7 / D-M\* / D-A\* / G\* / D-S\* / D-C\* / D-J\* / **D-F1–D-F12** / **D-T1–D-T10** / **D-Y1–D-Y10** / **D-X1–D-X8** está aberto para relitigar sem **novo ID**.
+Nada em D1–D7 / D-M\* / D-A\* / G\* / D-S\* / D-C\* / D-J\* / **D-F1–D-F12** / **D-T1–D-T10** / **D-Y1–D-Y10** / **D-X1–D-X8** / **D-U1–D-U10** / **D-H1–D-H12** está aberto para relitigar sem **novo ID**.
 
 | ID | Tópico | Status | Próximo passo |
 |----|--------|--------|---------------|
@@ -303,6 +345,7 @@ Nada em D1–D7 / D-M\* / D-A\* / G\* / D-S\* / D-C\* / D-J\* / **D-F1–D-F12**
 | 2026-09-17 | **v0.9.0** tagueada — trens P3 T+F+Y+X no mesmo bundle (PRs #48–#53). |
 | 2026-09-20 | **P-M5** entregue: `recall_memory` / `remember` + `EnableMemoryTools`; D-MT1–D-MT5 **Entregue** preenchido. |
 | 2026-09-20 | **P-A5** entregue como **D-A7**: `DAG` alias de Sequential; `WithAsyncAll`; JSON `"dag"` mapeia para Sequential. |
+| 2026-12-11 | Registro retroativo: **D-U1–D-U10** (uso de tokens, fechadas 2026-12-04, entregues na v1.2.0) e **D-H1–D-H12** (hooks de execução, fechadas 2026-12-04, entregues na v1.3.0, correções da revisão no PR #70). |
 
 ## 11. Relacionados
 

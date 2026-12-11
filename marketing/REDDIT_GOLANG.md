@@ -1,13 +1,13 @@
 # r/golang draft — "Show & Tell"
 
 **Title:**
-crewai-go v1.2.0: idiomatic Go port of CrewAI — zero deps, stdlib only, now with token usage
+crewai-go v1.3.0: idiomatic Go port of CrewAI — zero deps, stdlib only, now with execution hooks
 
 **Body:**
 
 Hi r/golang,
 
-I just released **v1.2.0** of `crewai-go`, an idiomatic Go port of
+I just released **v1.3.0** of `crewai-go`, an idiomatic Go port of
 [CrewAI](https://github.com/crewAIInc/crewAI). It's a multi-agent
 orchestration framework where you assemble teams of agents that
 collaborate via LLMs to complete complex tasks.
@@ -21,20 +21,28 @@ What makes it interesting for the Go community:
   goroutines with a barrier and a declaration-order merge, so results never
   depend on completion order.
 - **`context.Context`** end to end: cancellation, agent role, events,
-  streaming and token usage all ride on the ctx.
+  streaming, token usage and hooks all ride on the ctx.
 - **`-race`** tested on Go 1.26 and 1.27, **~94% coverage**, hard **90%
   gate** in CI.
 
-New in v1.2.0 — token usage:
+New in v1.3.0 — execution hooks on every model and tool call:
 
 ```go
-out, _ := crew.Kickoff(ctx, nil)
-fmt.Println(out.Usage.TotalTokens())                       // whole crew
-fmt.Println(out.UsageByAgent["Researcher"].CacheReadTokens) // per agent
+approval := crewai.RequireApproval([]string{"http_fetch"},
+    func(ctx context.Context, t *crewai.ToolInvocation) (bool, error) {
+        return askOperator(ctx, t.Tool, t.Input) // stdin, chat, queue…
+    })
+crew.WithHooks(approval)
 ```
 
-Providers report what they billed with one call, so a custom `LLM` only
-needs `crewai.ReportUsage(ctx, u)` — no interface change.
+Hooks can redact prompts, filter the tools a model sees, rewrite tool
+input/output or block. They are **fail-closed**: any hook error or panic
+blocks, a blocked tool is reported to the model and the run continues, and
+`errors.Is(err, crewai.ErrBlocked)` tells you why a Kickoff stopped.
+
+Also there since v1.2.0 — token usage per task, agent and crew
+(`out.Usage`, `out.UsageByAgent`); a custom `LLM` only needs
+`crewai.ReportUsage(ctx, u)`.
 
 What else ships:
 
@@ -46,11 +54,11 @@ What else ships:
 - Structured output with JSON Schema + repair loop, guardrails, facts &
   provenance, memory (durable JSONL store, optional embeddings).
 - Built-in HTTP/file/web-search tools with SSRF protection and a file jail.
-- 29 examples, many running **fully offline** with a mock LLM.
+- 30 examples, many running **fully offline** with a mock LLM.
 - Bilingual docs (EN + pt-BR).
 
 Repo: https://github.com/rhgs/crewai-go
-Release notes: https://github.com/rhgs/crewai-go/releases/tag/v1.2.0
+Release notes: https://github.com/rhgs/crewai-go/releases/tag/v1.3.0
 
 Quick start:
 

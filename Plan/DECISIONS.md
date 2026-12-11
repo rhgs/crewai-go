@@ -34,6 +34,8 @@
 | **D-JE\*** | unevaluated* annotation model (D-J9 follow-up) | `PLAN.deferred-backlog.md` |
 | **D-XA\*** | xAI OAuth defaults | `PLAN.deferred-backlog.md` |
 | **D-F/T/Y/X\*** | P3 trains | `PLAN.p3-flows-tools-yaml-training.md` |
+| **D-U\*** | Token usage accounting | `PLAN.usage.md` |
+| **D-H\*** | Execution hooks | `PLAN.hooks.md` |
 | **P-\*** | Standing product choices (roadmap §7) | `PLAN.md` |
 
 Open implementation spikes use **O-\*** in epic plans; promote to a **D-\*** when closed.
@@ -278,6 +280,48 @@ Closed in this pass (P3 Phase 0 remainder, 2026-09-16):
 | **D-X7** | Concurrency | recorder serializes records under mutex | **mutex** | closed | trace.go | Fold order preserved |
 | **D-X8** | Async wave records | fold order vs completion | **fold order + KickoffID + wave label** | closed | crew.go | Deterministic with D-M7 |
 
+## 7C. Token usage (D-U1–D-U10) — closed 2026-12-04 · v1.2.0
+
+Source: [`PLAN.usage.md`](PLAN.usage.md) §9. PRs #61–#64.
+
+| ID | Question | Options | Choice | Status | Shipped | Notes |
+|----|----------|---------|--------|--------|---------|-------|
+| **D-U1** | How providers report | (A) context sink `ReportUsage(ctx, u)` (B) optional interface `UsageLLM` returning usage per call (C) `LastUsage()` method on the client | **A** | closed | v1.2.0 | no interface change, survives wrappers, concurrency-safe. (C) is racy under Async waves; (B) needs a parallel method for every call style. |
+| **D-U2** | Collector shape | (A) concrete `*UsageCollector` (B) interface `UsageSink` | **A** | closed | v1.2.0 | simplest; an app needing custom handling reads `Total()` or listens to events. |
+| **D-U3** | `TotalTokens` and cache | (A) input + output (B) input + output + cache write | **A** | closed | v1.2.0 | with `CacheReadTokens` documented as a subset of input and `CacheWriteTokens` reported separately (Anthropic bills it on top). Matches each provider's own "total". |
+| **D-U4** | Agent key | (A) `Agent.Role` (B) pointer identity (C) new `Agent.ID` | **A** | closed | v1.2.0 | roles are already the human key in events and outputs; duplicates aggregate (documented). |
+| **D-U5** | Event shape | (A) `Attrs` keys (B) new `CrewEvent.Usage` field | **A** | closed | v1.2.0 | keeps `CrewEvent` stable; JSON stays flat. |
+| **D-U6** | Failed calls | (A) count what the provider reported (B) count only successful outputs | **A** | closed | v1.2.0 | reflects billing. |
+| **D-U7** | OpenAI stream usage | (A) on by default + opt-out (B) off by default | **A** | closed | v1.2.0 | otherwise streaming crews show zero usage; opt-out for gateways that reject `stream_options`. |
+| **D-U8** | Cost / pricing | (A) out of core (B) price table in core | **A** | closed | v1.2.0 | prices change; apps multiply `Usage` by their own table. |
+| **D-U9** | Flow totals | (A) `FlowResult.Usage` (B) none | **A** | closed | v1.2.0 | cheap, same collector. |
+| **D-U10** | Trace export | (A) `TaskTraceRecord.Usage` always (B) only with bodies | **A** | closed | v1.2.0 | metadata, not bodies. |
+
+**Open follow-up:** whether Groq and Ollama `/v1` accept `stream_options` (D-U7 default). OrcaRouter confirmed 2026-12-04; opt-out `WithStreamUsage(false)`.
+
+---
+
+## 7D. Execution hooks (D-H1–D-H12) — closed 2026-12-04 · v1.3.0
+
+Source: [`PLAN.hooks.md`](PLAN.hooks.md) §9 (§9.2 implementation details, §9.3 pre-release review fixes). PRs #66–#70.
+
+| ID | Question | Choice | Alternative rejected | Status | Shipped | Notes |
+|----|----------|--------|----------------------|--------|---------|-------|
+| **D-H1** | Interception points | Four: before/after model, before/after tool | Python's full `@on` catalogue (boundaries, steps) — §12 | closed | v1.3.0 |  |
+| **D-H2** | Scope | Per crew (`WithHooks`) and per ctx (`ContextWithHooks`); no global registry | Global registry (Python default) — process-wide state, test leakage | closed | v1.3.0 |  |
+| **D-H3** | Order | Registration order; ctx (outer) before crew (inner) on before-points, reversed on after-points | Flat registration order for both | closed | v1.3.0 |  |
+| **D-H4** | Block mechanism | Return an error; `Block(reason, source)` / `*BlockedError`, `errors.Is(err, ErrBlocked)` | `return false` (Python legacy) — no reason | closed | v1.3.0 |  |
+| **D-H5** | Hook errors / panics | **Fail-closed**: block | Fail-open (Python) | closed | v1.3.0 | Extended in review (PR #70): typed-nil errors and blocks inside delegated coworkers also fail closed |
+| **D-H6** | Message edits | Apply to this call only (hooks get a copy) | Persist into the conversation (Python mutates in place) | closed | v1.3.0 |  |
+| **D-H7** | `Purpose` field | String constants exported (`PurposeReact`, …) so hooks can skip evaluator/manager calls | No purpose; hooks infer from messages | closed | v1.3.0 |  |
+| **D-H8** | Scoping | Helper wrappers `ForTools` / `ForAgents` | Filter fields on `Hooks` | closed | v1.3.0 | `ForAgents` also matches delegated calls (`DelegatedBy`, PR #70) |
+| **D-H9** | Human-in-the-loop | `RequireApproval` with an app-provided func; no built-in prompt | `request_human_input` on the context (Python) | closed | v1.3.0 |  |
+| **D-H10** | Telemetry | `hook_blocked` event only | Event per dispatch (Python `HookDispatchedEvent`) — noisy | closed | v1.3.0 |  |
+| **D-H11** | Refactor first | PR 1 funnels every call through choke points before hooks exist | Add hooks at each of ~14 sites | closed | v1.3.0 |  |
+| **D-H12** | Streaming | After hooks see the assembled text; streamed deltas are not recalled | Buffer the stream when after hooks exist (defeats streaming) | closed | v1.3.0 |  |
+
+---
+
 ## 8. Standing product choices (P-*)
 
 Roadmap-level choices not owned by a single epic table. Update when product direction changes.
@@ -298,7 +342,7 @@ Roadmap-level choices not owned by a single epic table. Update when product dire
 
 Deferred / open items with unblock conditions and pre-allocated IDs: [`PLAN.deferred-backlog.md`](PLAN.deferred-backlog.md) ([PT](PLAN.deferred-backlog.pt-BR.md)).
 
-Nothing in D1–D7, D-M\*, D-A\*, G\*, D-S\*, D-C\*, D-J\*, **D-F1–D-F12**, **D-T1–D-T10**, **D-Y1–D-Y10**, **D-X1–D-X8** is open for re-litigation without a new ID.
+Nothing in D1–D7, D-M\*, D-A\*, G\*, D-S\*, D-C\*, D-J\*, **D-F1–D-F12**, **D-T1–D-T10**, **D-Y1–D-Y10**, **D-X1–D-X8**, **D-U1–D-U10**, **D-H1–D-H12** is open for re-litigation without a new ID.
 
 | ID | Topic | Status | Next step |
 |----|-------|--------|-----------|
@@ -334,6 +378,7 @@ When closing an open item: move it into the right section table, set **Status=cl
 | 2026-09-17 | **v0.9.0** tagged — P3 trains T+F+Y+X bundled (PRs #48–#53). |
 | 2026-09-20 | **P-M5** shipped: `recall_memory` / `remember` + `EnableMemoryTools`; D-MT1–D-MT5 **Shipped** filled. |
 | 2026-09-20 | **P-A5** shipped as **D-A7**: `DAG` aliases Sequential; `WithAsyncAll`; JSON `"dag"` maps to Sequential. |
+| 2026-12-11 | Backfill: **D-U1–D-U10** (token usage, closed 2026-12-04, shipped v1.2.0) and **D-H1–D-H12** (execution hooks, closed 2026-12-04, shipped v1.3.0, review fixes PR #70). |
 
 ---
 

@@ -182,7 +182,9 @@
 // Hooks are fail-closed: any error, and any recovered panic, blocks. A
 // blocked tool call is reported to the model as
 // `Tool "<name>" blocked: <reason>` and the run continues (ToolTrace.Blocked
-// is set); a blocked model call fails with an error matching ErrBlocked.
+// is set); a blocked model call, manager call or call inside a delegated
+// coworker fails with an error matching ErrBlocked. Plain hook errors reach
+// the model only as "blocked by policy".
 // Every block emits a hook_blocked event. Helpers: ForTools, ForAgents and
 // RequireApproval. Hooks may be called concurrently and must be
 // concurrency-safe. See docs/hooks.md and examples/hooks.
