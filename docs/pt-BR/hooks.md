@@ -31,10 +31,10 @@ seguir, ou um erro para bloqueá-la.
 
 | Ponto | Vê | Pode editar | Um erro… |
 |---|---|---|---|
-| `BeforeModelCall` | `Agent`, `Task`, `Model`, `Purpose`, `Iteration`, `Messages`, `Tools` | `Messages`, `Tools` | bloqueia a chamada: o LLM não é chamado e a chamada falha |
+| `BeforeModelCall` | `Agent`, `Task`, `Model`, `Purpose`, `Iteration`, `DelegatedBy`, `Messages`, `Tools` | `Messages`, `Tools` | bloqueia a chamada: o LLM não é chamado e a chamada falha |
 | `AfterModelCall` | o mesmo, mais `Response` ou `ToolResponse`, `Err`, `Blocked` | `Response`, `ToolResponse` | faz a chamada falhar |
-| `BeforeToolCall` | `Agent`, `Task`, `Tool`, `CallID`, `Native`, `Iteration`, `Input` | `Input` | bloqueia a chamada: a tool não roda e o modelo é avisado do bloqueio |
-| `AfterToolCall` | o mesmo, mais `Output`, `Err`, `Blocked` | `Output` | retém o resultado: o modelo recebe a mensagem de bloqueio no lugar |
+| `BeforeToolCall` | `Agent`, `Task`, `Tool`, `CallID`, `Native`, `Iteration`, `DelegatedBy`, `Input` | `Input` | bloqueia a chamada: a tool não roda e o modelo é avisado do bloqueio |
+| `AfterToolCall` | o mesmo, mais `Output`, `Facts`, `Err`, `Blocked` | `Output`, `Facts` | retém o resultado: o modelo recebe a mensagem de bloqueio no lugar |
 
 Os hooks cobrem todos os pontos de chamada: o loop ReAct, a resposta sem
 tools (com ou sem streaming), o tool calling nativo, a saída estruturada
@@ -44,6 +44,12 @@ inclusive `delegate_to_coworker`, `recall_memory` / `remember`, tools MCP e
 o pacote `tools`. Chamadas que o núcleo rejeita antes de a tool rodar (nome
 de tool inexistente, ou argumentos nativos do modelo que falham nas
 checagens de tamanho ou profundidade) não chegam aos hooks de tool.
+
+Os campos descritivos (`Agent`, `Task`, `Model`, `Purpose`, `Iteration`,
+`DelegatedBy`, `Tool`, `CallID`, `Native`) são só leitura: edições neles são
+descartadas depois de cada hook. `DelegatedBy` lista os papéis que delegaram
+para o `Agent` via `delegate_to_coworker`, do mais externo para o mais
+interno.
 
 ### Purpose
 
@@ -118,9 +124,13 @@ redact := crewai.Hooks{
 - **`Messages` é uma cópia.** As edições valem só para esta chamada e nunca
   vazam para a conversa do agente. A cópia é rasa: troque a `Message` em vez
   de mexer no slice `ToolCalls` dela.
-- **Filtrar `Tools`** vale de verdade. Uma tool tirada de `ModelCall.Tools`
-  não roda naquele turno nem se o modelo chamá-la; o modelo é avisado de que
-  a tool não existe.
+- **Filtrar `Tools`** vale de verdade nos dois modos de tool. Em chamadas
+  nativas, `Tools` são as specs enviadas ao provider; em turnos ReAct, elas
+  descrevem as tools listadas no prompt de sistema. Uma tool tirada de
+  `ModelCall.Tools` não roda naquele turno nem se o modelo chamá-la; o modelo
+  é avisado de que a tool não existe. No ReAct o prompt de sistema continua
+  citando a tool, a menos que o hook também edite `Messages`. Tirar o
+  `emit_result` de uma captura estruturada por tool-call bloqueia a chamada.
 - **`ToolResponse`** (tool calling nativo) pode ser editado, inclusive os
   `ToolCalls`. Cada chamada ainda passa pelas checagens de argumentos antes
   de uma tool rodar. Pôr nil faz a chamada falhar.
@@ -128,6 +138,12 @@ redact := crewai.Hooks{
   `MaxToolArgsBytes` e `MaxToolArgsDepth`. Se falhar, o modelo recebe
   `Error: …` e `ToolTrace.Failed` fica marcado.
 - **`Output` editado** é truncado de novo em `MaxToolOutputBytes`.
+- **`Facts`** (hooks after) são os facts de `FactSource` de uma chamada que
+  deu certo. Eles vêm do resultado cru da tool, então um hook que limpa o
+  `Output` deve filtrar os `Facts` também.
+- **`ToolTrace`** (só no tool calling nativo) registra a entrada com que a
+  tool rodou, depois de qualquer edição de hook; um hook que redige a entrada
+  redige o trace também.
 
 ## Bloqueando
 
@@ -150,11 +166,14 @@ O que acontece depois depende do ponto:
 | Resultado da tool (after) | A tool rodou, mas o modelo recebe a mensagem de bloqueio no lugar do resultado. Os facts dessa chamada são descartados. |
 | Chamada ao modelo (before ou after) | A chamada falha. O `Kickoff` devolve um erro que casa com `errors.Is(err, crewai.ErrBlocked)`. |
 | Chamada do gerente hierárquico | O `Kickoff` falha. Ele **não** cai no primeiro agente (outros erros do gerente continuam caindo). |
+| Qualquer chamada dentro de um coworker delegado | O `Kickoff` falha com `ErrBlocked`; o modelo do agente que delegou nunca vê o motivo. De forma geral, uma tool cujo `Call` devolve um erro que casa com `ErrBlocked` interrompe a execução. |
 
 Todo bloqueio emite um evento `hook_blocked` (`WithEvents`) com `Agent`,
 `Task`, `Tool` e os atributos `point` (`before_model_call`,
 `after_model_call`, `before_tool_call`, `after_tool_call`), `reason`
-(redigido) e `source`.
+(redigido) e `source`. Quando o hook devolveu um erro comum, o `Err` do
+evento o traz, redigido. Uma chamada de tool bloqueada não emite o evento de
+progresso `tool_invoked`.
 
 ```go
 var be *crewai.BlockedError
@@ -168,10 +187,17 @@ if errors.As(err, &be) {
 Os hooks são fail-closed: **qualquer** erro bloqueia, não só um
 `*BlockedError`.
 
-- Um erro comum é embrulhado num `*BlockedError` com `Reason` igual ao texto
-  do erro e `Err` igual ao original, então `errors.Is` ainda o encontra.
-- Um panic num hook é recuperado e bloqueia com `Source: "panic"` e
-  `Reason: "hook panicked"`.
+- Um erro comum é embrulhado num `*BlockedError` com
+  `Reason: "blocked by policy"` e `Err` igual ao original, então `errors.Is`
+  ainda o encontra. O modelo só vê o motivo genérico: texto de erro costuma
+  ter detalhes internos (hosts, caminhos). O erro do `Kickoff` e o evento
+  trazem o original.
+- Um `*BlockedError` nil tipado (um erro comum em Go) também bloqueia, com
+  `Source: "nil-error"`.
+- Um panic num hook, ou no método `Error` do erro dele, é recuperado e
+  bloqueia com `Source: "panic"` e `Reason: "hook panicked"`.
+
+Use `Block` quando o modelo deve ver um motivo específico.
 
 É o oposto do CrewAI Python, de propósito: um hook de aprovação cujo backend
 caiu não pode aprovar.
@@ -180,8 +206,15 @@ caiu não pode aprovar.
 
 Os hooks after rodam em toda chamada que chegou ao ponto before, inclusive
 as que falharam ou foram bloqueadas. `Err` traz o erro (ou o erro de
-bloqueio) e `Blocked` diz que um hook before bloqueou a chamada. Numa
-chamada já bloqueada, os erros devolvidos pelos hooks after são ignorados.
+bloqueio) e `Blocked` diz que um hook before bloqueou a chamada.
+
+- Numa chamada já bloqueada, os erros devolvidos pelos hooks after são
+  ignorados.
+- Numa chamada ao modelo que falhou, os erros dos hooks after também são
+  ignorados, para o caller ainda receber o erro real (`context.Canceled`,
+  erros do provider).
+- Numa chamada de tool que falhou, um erro de hook after troca o texto de
+  erro que o modelo veria pela mensagem de bloqueio.
 
 ## Helpers
 
@@ -193,7 +226,14 @@ crewai.ForAgents([]string{"Researcher"}, h)             // todos os pontos só d
 ```
 
 `ForTools` restringe só os pontos de tool; os pontos de modelo de `h` voltam
-inalterados. Uma lista vazia não casa com nada.
+inalterados. `ForAgents` casa com chamadas feitas por um agente da lista **ou
+em nome dele**: uma chamada casa quando o `Agent` ou algum papel em
+`DelegatedBy` está na lista, então um agente listado não escapa do hook
+delegando para um coworker. Uma lista vazia não casa com nada.
+
+Os nomes casam exatamente. Os nomes das tools MCP vêm do servidor e podem
+mudar; para conjuntos de tools não confiáveis, prefira
+`RequireApproval(nil, …)` (toda tool) com exceções explícitas no aprovador.
 
 ### RequireApproval
 
@@ -213,6 +253,12 @@ crew.WithHooks(approval)
 - Uma lista de tools nil ou vazia exige aprovação para **toda** tool.
 - O aprovador pode esperar uma pessoa, mas precisa respeitar o `ctx`:
   cancelar o Kickoff o cancela.
+- Mostre ao aprovador os argumentos que a tool vai receber. Em chamadas
+  nativas, decodifique `t.Input` e exiba o valor parseado (JSON com chaves
+  duplicadas fica com a última; caracteres de controle podem esconder
+  texto).
+- `ToolTrace.Duration` e as durações de progresso incluem a espera pela
+  aprovação.
 
 ## Streaming
 
@@ -243,7 +289,10 @@ faça isso na `ApproveFunc` se o seu canal de aprovação precisar. Veja
 
 ## Custo
 
-Sem hooks anexados, uma chamada custa uma busca no contexto a mais que antes.
+Sem hooks anexados, cada chamada ao modelo ou a uma tool custa uma busca no
+contexto e no máximo uma alocação pequena a mais que antes.
+`BenchmarkKickoffNoHooks` / `BenchmarkKickoffWithHooks` medem um Kickoff
+inteiro.
 
 ## Fora do escopo
 

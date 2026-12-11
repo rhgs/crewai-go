@@ -510,7 +510,9 @@ func TestHooks_GatherNativeEnforcement(t *testing.T) {
 	}{
 		{"deep args, no hooks", deep, nil, "Error:"},
 		{"filtered tool", `{}`, []crewai.Hooks{{BeforeModelCall: func(_ context.Context, mc *crewai.ModelCall) error {
-			mc.Tools = nil
+			if mc.Purpose == crewai.PurposeGather {
+				mc.Tools = nil
+			}
 			return nil
 		}}}, `Error: tool "send" does not exist.`},
 	}

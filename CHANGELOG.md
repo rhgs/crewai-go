@@ -27,9 +27,16 @@ Additive release on the v1 contract. Requires Go 1.26+ (unchanged).
   exported `Purpose*` and `Hook*` constants. Message edits apply to the
   current call only; edited tool input is re-validated and edited output is
   re-truncated. A tool a before hook filters out of `ModelCall.Tools`
-  cannot run even if the model calls it (reported as an unknown tool).
+  cannot run even if the model calls it, in native and ReAct mode (reported
+  as an unknown tool). `ModelCall.DelegatedBy` / `ToolInvocation.DelegatedBy`
+  list the delegating roles; `ToolInvocation.Facts` lets after hooks filter
+  facts. Plain hook errors reach the model as `blocked by policy` (the
+  original stays in `BlockedError.Err` and the Kickoff error); a block inside
+  a delegated coworker fails the Kickoff; `ToolTrace.Args` records the
+  hook-edited input; blocked tool calls emit no `tool_invoked` progress.
 - **Hook helpers**: `ForTools(names, h)` scopes tool hooks to
-  some tools, `ForAgents(roles, h)` scopes all points to some agents, and
+  some tools, `ForAgents(roles, h)` scopes all points to some agents (and to
+  calls made on their behalf through delegation), and
   `RequireApproval(tools, approve)` blocks tool calls unless an
   `ApproveFunc` returns true (errors, a nil approver and a cancelled ctx
   block too). New offline example `examples/hooks`.
@@ -47,7 +54,8 @@ Additive release on the v1 contract. Requires Go 1.26+ (unchanged).
 - **Toolchain** `go1.26.11` → `go1.26.12` (`go.mod` toolchain line and the
   pre-commit `govulncheck` pin) for the `net/http` fixes GO-2026-7049,
   GO-2026-7051 and GO-2026-7052. The minimum stays `go 1.26`; consumers
-  build with their own Go and should update to 1.26.12+ or 1.27.x.
+  build with their own Go: the toolchain line does not apply to them, so
+  update to 1.26.12+ or 1.27.x to get these fixes.
 
 ### Fixed
 
