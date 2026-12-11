@@ -18,7 +18,7 @@ jobs:
       matrix:
         # The two supported Go lines. 1.26.x = declared minimum (`go 1.26` in
         # go.mod); 1.27.x = current release. Not a security gate: govulncheck
-        # runs in the pre-commit hook (pinned to go1.26.11), not in CI.
+        # runs in the pre-commit hook (pinned to go1.26.12), not in CI.
         go-version: ['1.26.x', '1.27.x']
     env:
       # Each job must test the Go that setup-go installed, never switch to
