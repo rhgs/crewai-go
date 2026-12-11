@@ -2,7 +2,7 @@
 
 > **Languages:** **English** (current) · [Português](PLAN.hooks.pt-BR.md)
 
-> **Status:** **In progress** — decisions confirmed 2026-12-04; PR 1 (choke points) merged (#66); PR 2 (core hooks) merged (#67); PR 3 (helpers, example) in review. Target: **v1.3.0** (additive).
+> **Status:** **Shipped in v1.3.0** (2026-12-11): PR 1 choke points #66, PR 2 core hooks #67, PR 3 helpers + example #68, PR 4 docs + release #69.
 > **Decisions:** D-H1–D-H12 **confirmed** (§9).
 > **Related:** `executor.go` (ReAct loop, `callLLMTextEvent` / `callLLMPlainEvent`), `toolcall.go` (native tools, `ToolTrace`), `structured.go` (gather + structured capture), `loop.go` (plan / evaluate / rewrite), `crew.go` (manager call, `execute`), `stream.go` (`callLLMText`), `delegation.go` / `memory_tools.go` (tools that reach other agents and stores), `event.go`, `usage.go` (the ctx-chain pattern this plan reuses).
 > **Upstream reference:** CrewAI Python "Execution Hooks" (`crewai.hooks`, `@on(InterceptionPoint.…)`, legacy `@before_llm_call` / `@after_llm_call` / `@before_tool_call` / `@after_tool_call`), docs.crewai.com/en/learn/execution-hooks, llm-hooks, tool-hooks (read 2026-12-04).

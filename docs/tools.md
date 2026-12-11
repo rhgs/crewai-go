@@ -107,6 +107,20 @@ To a specific task (overrides the agent's tools for that task only):
 task.Tools = []crewai.Tool{weather}
 ```
 
+## Approving and blocking tools
+
+To ask a person before a tool runs, or to forbid a tool outright, use
+[execution hooks](hooks.md):
+
+```go
+crew.WithHooks(crewai.RequireApproval([]string{"http_fetch", "write_file"}, approve))
+```
+
+A tool that is not approved does not run; the model is told
+`Tool "write_file" blocked: not approved` and the run continues. Hooks see
+every tool the model can run, including MCP tools, `delegate_to_coworker` and
+the memory tools.
+
 ## Native tool calling
 
 By default agents use the text-based ReAct protocol below. Set

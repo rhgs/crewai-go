@@ -115,6 +115,11 @@ determinístico.
 - **Uso de tokens**: `ReportUsage` e `UsageCollector` são concurrency-safe.
   Waves Async e stages paralelos reportam nos mesmos coletores de tarefa e de
   crew; os totais são somas, então não dependem da ordem de conclusão.
+- **Hooks de execução**: chamados na goroutine da chamada que interceptam,
+  então waves Async e stages paralelos os chamam em paralelo. Hooks e
+  aprovadores do `RequireApproval` **devem** ser concurrency-safe; serialize
+  dentro do aprovador se o seu canal de aprovação aceita um pedido por vez.
+  Veja [Hooks de execução](hooks.md#concorrência).
 
 ## Kickoff single-flight
 

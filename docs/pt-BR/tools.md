@@ -106,6 +106,20 @@ A uma tarefa específica (sobrepõe as do agente só naquela tarefa):
 tarefa.Tools = []crewai.Tool{clima}
 ```
 
+## Aprovando e bloqueando ferramentas
+
+Para perguntar a uma pessoa antes de uma tool rodar, ou proibir uma tool de
+vez, use os [hooks de execução](hooks.md):
+
+```go
+crew.WithHooks(crewai.RequireApproval([]string{"http_fetch", "write_file"}, approve))
+```
+
+Uma tool não aprovada não roda; o modelo recebe
+`Tool "write_file" blocked: not approved` e a execução continua. Os hooks
+veem toda tool que o modelo pode rodar, inclusive tools MCP,
+`delegate_to_coworker` e as tools de memória.
+
 ## Tool calling nativo
 
 Por padrão os agentes usam o protocolo ReAct em texto, descrito abaixo.

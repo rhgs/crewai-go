@@ -114,18 +114,18 @@ crewai (root)          Agent, Task, Crew, Process, Tool, Memory/MemoryStore/Memo
 - [x] Documentation: bilingual README + guides + MCP + SECURITY + flows/rag/declarative/training; 27 examples.
 - [x] Clean `go build`, `go vet`, and `go test ./...`.
 
-### Maturity snapshot (2026-12-04 — v1.2.0)
+### Maturity snapshot (2026-12-11 — v1.3.0)
 
 | Metric | Value |
 |---------|-------|
-| Latest release | **v1.2.0** (2026-12-04) — token usage accounting (PRs #61–#63) |
-| Previous release | v1.1.0 (2026-12-04) — OrcaRouter provider + `llm/openai` gateway hooks (PR #59); minimum Go 1.26 |
+| Latest release | **v1.3.0** (2026-12-11) — execution hooks (PRs #66–#69) |
+| Previous release | v1.2.0 (2026-12-04) — token usage accounting (PRs #61–#63) |
 | Go LOC (approx.) | ~25k+ |
 | External dependencies | 0 (stdlib) |
 | Coverage — core (`crewai`) | ~94% |
 | Coverage — `mcp` / `tools` / `llm/*` / `internal/pathjail` | all ≥ 90% |
-| Runnable examples | 29 (+ pt-BR mirrors): +usage |
-| Documentation | bilingual README + guides + MCP + SECURITY + flows/rag/declarative/training |
+| Runnable examples | 30 (+ pt-BR mirrors): +hooks |
+| Documentation | bilingual README + guides + MCP + SECURITY + flows/rag/declarative/training/hooks |
 | CI | GitHub Actions (`gofmt`, `vet`, `test -race`, coverage ≥ 90%) on Go 1.26.x + 1.27.x + CodeQL |
 
 ### v1 compatibility (freeze of the v0.9.0 surface)
@@ -191,7 +191,7 @@ priority (highest impact / lowest effort first):
 - [x] **Expanded JSON Schema** + `WithStrictSchema`.
 - [x] **`RedactHandler`**, OutputFile jail, Kickoff single-flight.
 - [x] **Real delegation tool** `delegate_to_coworker` + `EnableDelegationTool`.
-- [x] Tags **v0.1.0 … v1.2.0**; bilingual docs; CI + CodeQL.
+- [x] Tags **v0.1.0 … v1.3.0**; bilingual docs; CI + CodeQL.
 
 ### P0 — Publishing and fundamentals
 
@@ -358,7 +358,7 @@ unless explicitly accepted).
 | Shipped (memory-async P3) | **M5** `recall_memory` / `remember` | Opt-in `EnableMemoryTools` (D-MT1–D-MT5) |
 | Shipped (memory-async P3) | **A5** `Process=DAG` alias | `const DAG = Sequential` + `WithAsyncAll` (D-A7) |
 | P1 (v1.2.0) | **Token usage accounting** | **Shipped in v1.2.0** (PRs #61–#63): [`PLAN.usage.md`](PLAN.usage.md) — `ReportUsage` context channel, totals on `TaskOutput` / `CrewOutput`, D-U1–D-U10 |
-| P1 (v1.3.0) | **Execution hooks** | **In progress** (decisions confirmed; PR 1 in review): [`PLAN.hooks.md`](PLAN.hooks.md) — before/after model and tool call, fail-closed blocking, `RequireApproval`, D-H1–D-H12 |
+| P1 (v1.3.0) | **Execution hooks** | **Shipped in v1.3.0** (PRs #66–#69): [`PLAN.hooks.md`](PLAN.hooks.md) — before/after model and tool call, fail-closed blocking, `RequireApproval`, D-H1–D-H12 |
 
 ## 7. Open decisions
 
