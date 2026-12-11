@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"log/slog"
+	"slices"
 	"strings"
 )
 
@@ -205,13 +206,14 @@ func gatherReact(ctx context.Context, a *Agent, t *Task, contextText string, too
 		facts []Fact
 		steps []string
 	)
+	specs := toToolSpecs(tools)
 	for i := 0; i < maxIter; i++ {
 		select {
 		case <-ctx.Done():
 			return strings.Join(steps, "\n"), facts, false, ctx.Err()
 		default:
 		}
-		out, err := modelCall(ctx, a, t, PurposeGather, i, messages)
+		out, offered, err := modelCallReAct(ctx, a, t, PurposeGather, i, messages, specs)
 		if err != nil {
 			return strings.Join(steps, "\n"), facts, false, fmt.Errorf("agent %q gather: %w", a.Role, err)
 		}
@@ -227,13 +229,16 @@ func gatherReact(ctx context.Context, a *Agent, t *Task, contextText string, too
 			return strings.Join(steps, "\n"), facts, false, nil
 		}
 		messages = append(messages, AssistantMessage(out))
-		tool, found := findTool(tools, action)
+		tool, found := offeredTool(tools, offered, action)
 		var observation string
 		if !found {
 			observation = fmt.Sprintf("Error: tool %q does not exist.", action)
 		} else {
 			log.InfoContext(ctx, "tool invoked", "agent", a.Role, "tool", action, "phase", "gather")
 			run := invokeTool(ctx, a, t, tool, ToolInvocation{Tool: action, Input: input, Iteration: i})
+			if run.Abort != nil {
+				return strings.Join(steps, "\n"), facts, false, fmt.Errorf("agent %q gather: tool %q: %w", a.Role, action, run.Abort)
+			}
 			observation = run.Output
 			facts = dedupFacts(facts, run.Facts)
 			steps = append(steps, fmt.Sprintf("Tool %s => %s", action, truncateForGather(observation)))
@@ -286,10 +291,17 @@ func gatherNative(ctx context.Context, a *Agent, t *Task, contextText string, to
 			var observation string
 			if !found {
 				observation = fmt.Sprintf("Error: tool %q does not exist.", name)
+			} else if err := validateToolArgs(tc.Function.Arguments); err != nil {
+				// Same check as the native tool loop: bad model arguments
+				// never reach the hooks or the tool.
+				observation = fmt.Sprintf("Error: %v", err)
 			} else {
 				args := string(tc.Function.Arguments)
 				log.InfoContext(ctx, "tool invoked", "agent", a.Role, "tool", name, "phase", "gather")
 				run := invokeTool(ctx, a, t, tool, ToolInvocation{Tool: name, CallID: tc.ID, Native: true, Iteration: i, Input: args})
+				if run.Abort != nil {
+					return strings.Join(steps, "\n"), facts, false, fmt.Errorf("agent %q gather: tool %q: %w", a.Role, name, run.Abort)
+				}
 				observation = run.Output
 				facts = dedupFacts(facts, run.Facts)
 				steps = append(steps, fmt.Sprintf("Tool %s => %s", name, truncateForGather(observation)))
@@ -407,9 +419,16 @@ func executeStructuredToolCall(ctx context.Context, a *Agent, t *Task, contextTe
 		default:
 		}
 
-		resp, _, err := modelCallWithTools(ctx, a, t, PurposeStructured, attempt, messages, []ToolSpec{spec})
+		resp, offered, err := modelCallWithTools(ctx, a, t, PurposeStructured, attempt, messages, []ToolSpec{spec})
 		if err != nil {
 			return "", fmt.Errorf("agent %q: %w", a.Role, err)
+		}
+		if !slices.ContainsFunc(offered, func(s ToolSpec) bool { return s.Function.Name == spec.Function.Name }) {
+			// A hook removed the capture tool: nothing may be captured.
+			return "", fmt.Errorf("agent %q: %w", a.Role, &BlockedError{
+				Reason: "the " + spec.Function.Name + " tool was removed by a hook",
+				Source: "tools-filter",
+			})
 		}
 
 		canonical, valErr, found := extractEmitResultArguments(resp.ToolCalls, schema)

@@ -30,10 +30,10 @@ error to block it.
 
 | Point | Sees | May edit | An error… |
 |---|---|---|---|
-| `BeforeModelCall` | `Agent`, `Task`, `Model`, `Purpose`, `Iteration`, `Messages`, `Tools` | `Messages`, `Tools` | blocks the call: the LLM is not called and the call fails |
+| `BeforeModelCall` | `Agent`, `Task`, `Model`, `Purpose`, `Iteration`, `DelegatedBy`, `Messages`, `Tools` | `Messages`, `Tools` | blocks the call: the LLM is not called and the call fails |
 | `AfterModelCall` | the same, plus `Response` or `ToolResponse`, `Err`, `Blocked` | `Response`, `ToolResponse` | fails the call |
-| `BeforeToolCall` | `Agent`, `Task`, `Tool`, `CallID`, `Native`, `Iteration`, `Input` | `Input` | blocks the call: the tool does not run and the model is told it was blocked |
-| `AfterToolCall` | the same, plus `Output`, `Err`, `Blocked` | `Output` | withholds the result: the model gets the block message instead |
+| `BeforeToolCall` | `Agent`, `Task`, `Tool`, `CallID`, `Native`, `Iteration`, `DelegatedBy`, `Input` | `Input` | blocks the call: the tool does not run and the model is told it was blocked |
+| `AfterToolCall` | the same, plus `Output`, `Facts`, `Err`, `Blocked` | `Output`, `Facts` | withholds the result: the model gets the block message instead |
 
 Hooks cover every call site: the ReAct loop, the no-tools answer (streaming
 or not), native tool calling, structured output (gather and capture), the
@@ -43,6 +43,11 @@ tool the model can run goes through the tool hooks, including
 `tools` package. Calls the core rejects before a tool runs (an unknown tool
 name, or native arguments from the model that fail the size or depth checks)
 do not reach the tool hooks.
+
+The descriptive fields (`Agent`, `Task`, `Model`, `Purpose`, `Iteration`,
+`DelegatedBy`, `Tool`, `CallID`, `Native`) are read-only: edits to them are
+discarded after each hook. `DelegatedBy` lists the roles that delegated to
+`Agent` through `delegate_to_coworker`, outermost first.
 
 ### Purpose
 
@@ -117,9 +122,13 @@ redact := crewai.Hooks{
 - **Messages are a copy.** Edits apply to this call only and never leak into
   the agent's conversation. The copy is shallow: replace a `Message` rather
   than mutating its `ToolCalls` slice in place.
-- **Filtering `Tools`** is enforced. A tool removed from `ModelCall.Tools`
+- **Filtering `Tools`** is enforced in both tool modes. On native calls
+  `Tools` are the specs sent to the provider; on ReAct turns they describe the
+  tools listed in the system prompt. A tool removed from `ModelCall.Tools`
   cannot run on that turn even if the model names it; the model is told the
-  tool does not exist.
+  tool does not exist. In ReAct the system prompt still names the tool unless
+  the hook also edits `Messages`. Removing `emit_result` from a structured
+  tool-call capture blocks the call.
 - **`ToolResponse`** (native tool calling) may be edited, including its
   `ToolCalls`. Each tool call still goes through the argument checks before a
   tool runs. Setting it to nil fails the call.
@@ -127,6 +136,11 @@ redact := crewai.Hooks{
   `MaxToolArgsBytes` and `MaxToolArgsDepth`. If it fails, the model gets
   `Error: …` and `ToolTrace.Failed` is set.
 - **Edited tool `Output`** is truncated again to `MaxToolOutputBytes`.
+- **`Facts`** (after hooks) are the `FactSource` facts of a successful call.
+  Facts come from the raw tool result, so a hook that cleans `Output` should
+  filter `Facts` too.
+- **`ToolTrace`** (native tool calling only) records the input the tool ran
+  with, after any hook edit, so a redacting hook also redacts the trace.
 
 ## Blocking
 
@@ -149,10 +163,13 @@ What happens next depends on the point:
 | Tool result (after) | The tool ran, but the model gets the block message instead of the result. Facts from that call are dropped. |
 | Model call (before or after) | The call fails. `Kickoff` returns an error that matches `errors.Is(err, crewai.ErrBlocked)`. |
 | Hierarchical manager call | `Kickoff` fails. It does **not** fall back to the first agent (other manager errors still do). |
+| Any call inside a delegated coworker | `Kickoff` fails with `ErrBlocked`; the delegating agent's model never sees the reason. More generally, a tool whose `Call` returns an error matching `ErrBlocked` stops the run. |
 
 Every block emits a `hook_blocked` event (`WithEvents`) with `Agent`, `Task`,
 `Tool` and the attributes `point` (`before_model_call`, `after_model_call`,
 `before_tool_call`, `after_tool_call`), `reason` (redacted) and `source`.
+When the hook returned a plain error, the event's `Err` carries it, redacted.
+A blocked tool call emits no `tool_invoked` progress event.
 
 ```go
 var be *crewai.BlockedError
@@ -165,10 +182,17 @@ if errors.As(err, &be) {
 
 Hooks fail closed: **any** error blocks, not only `*BlockedError`.
 
-- A plain error is wrapped in a `*BlockedError` whose `Reason` is the error
-  text and whose `Err` is the original, so `errors.Is` still finds it.
-- A panic in a hook is recovered and blocks with `Source: "panic"` and
-  `Reason: "hook panicked"`.
+- A plain error is wrapped in a `*BlockedError` with `Reason:
+  "blocked by policy"` and `Err` set to the original, so `errors.Is` still
+  finds it. The model only sees the generic reason: error text often holds
+  internal details (hosts, paths). The `Kickoff` error and the event include
+  the original.
+- A typed-nil `*BlockedError` (a common Go mistake) still blocks, with
+  `Source: "nil-error"`.
+- A panic in a hook, or in its error's `Error` method, is recovered and
+  blocks with `Source: "panic"` and `Reason: "hook panicked"`.
+
+Use `Block` when the model should see a specific reason.
 
 This is the opposite of CrewAI Python, on purpose: an approval hook whose
 backend is down must not approve.
@@ -177,8 +201,14 @@ backend is down must not approve.
 
 After hooks run for every call that reached the before point, including
 failed and blocked ones. `Err` holds the error (or the block error) and
-`Blocked` says a before hook blocked the call. On an already-blocked call,
-errors returned by after hooks are ignored.
+`Blocked` says a before hook blocked the call.
+
+- On an already-blocked call, errors returned by after hooks are ignored.
+- On a model call that failed, errors returned by after hooks are ignored too,
+  so the caller still gets the real error (`context.Canceled`, provider
+  errors).
+- On a tool call that failed, an after-hook error replaces the error text the
+  model would see with the block message.
 
 ## Helpers
 
@@ -190,7 +220,14 @@ crewai.ForAgents([]string{"Researcher"}, h)             // every point only fire
 ```
 
 `ForTools` scopes only the tool points; the model points of `h` are
-returned unchanged. An empty list matches nothing.
+returned unchanged. `ForAgents` matches calls made by a listed agent **or on
+its behalf**: a call matches when its `Agent` or any role in `DelegatedBy` is
+listed, so a listed agent cannot escape the hook by delegating to a
+coworker. An empty list matches nothing.
+
+Names match exactly. MCP tool names come from the server and can change; for
+untrusted tool sets prefer `RequireApproval(nil, …)` (every tool) with
+explicit exemptions in the approver.
 
 ### RequireApproval
 
@@ -210,6 +247,10 @@ crew.WithHooks(approval)
 - A nil or empty tools list requires approval for **every** tool.
 - The approver may wait for a person, but it must honour `ctx`: cancelling
   the Kickoff cancels it.
+- Show the approver the arguments the tool will get. For native calls,
+  decode `t.Input` and display the parsed value (JSON with duplicate keys
+  keeps the last one; control characters can hide text).
+- `ToolTrace.Duration` and progress durations include the approval wait.
 
 ## Streaming
 
@@ -238,7 +279,10 @@ concurrent use**. `RequireApproval` does not serialise approvals; do it in the
 
 ## Cost
 
-With no hooks attached, a call costs one context lookup more than before.
+With no hooks attached, each model or tool call costs one context lookup and
+at most one small allocation more than before.
+`BenchmarkKickoffNoHooks` / `BenchmarkKickoffWithHooks` measure a whole
+Kickoff.
 
 ## Not covered
 

@@ -4,7 +4,7 @@
 
 > **Status:** **Entregue na v1.3.0** (2026-12-11): PR 1 pontos únicos #66, PR 2 hooks no núcleo #67, PR 3 helpers + exemplo #68, PR 4 docs + release #69.
 > **Decisões:** D-H1–D-H12 **confirmadas** (§9).
-> **Relacionados:** `executor.go` (loop ReAct, `callLLMTextEvent` / `callLLMPlainEvent`), `toolcall.go` (tools nativas, `ToolTrace`), `structured.go` (gather + captura estruturada), `loop.go` (plan / evaluate / rewrite), `crew.go` (chamada do gerente, `execute`), `stream.go` (`callLLMText`), `delegation.go` / `memory_tools.go` (tools que alcançam outros agentes e stores), `event.go`, `usage.go` (o padrão de cadeia no ctx que este plano reaproveita).
+> **Relacionados:** `executor.go` (loop ReAct; seus `callLLMTextEvent` / `callLLMPlainEvent` foram trocados pelo `invoke.go` no PR 1), `toolcall.go` (tools nativas, `ToolTrace`), `structured.go` (gather + captura estruturada), `loop.go` (plan / evaluate / rewrite), `crew.go` (chamada do gerente, `execute`), `stream.go` (`callLLMText`), `delegation.go` / `memory_tools.go` (tools que alcançam outros agentes e stores), `event.go`, `usage.go` (o padrão de cadeia no ctx que este plano reaproveita).
 > **Referência upstream:** "Execution Hooks" do CrewAI Python (`crewai.hooks`, `@on(InterceptionPoint.…)`, os legados `@before_llm_call` / `@after_llm_call` / `@before_tool_call` / `@after_tool_call`), docs.crewai.com/en/learn/execution-hooks, llm-hooks, tool-hooks (lidos em 2026-12-04).
 > **Restrições:** zero dependências externas; **v1.x é aditiva** — nenhuma mudança em `LLM`, `ToolCallingLLM`, `StreamingLLM`, `Tool` ou qualquer assinatura exportada. Gates de qualidade: cobertura ≥ 90% nos pacotes tocados, sem race, docs EN + pt-BR, CHANGELOG.
 
@@ -65,12 +65,14 @@ Depois de uma chamada bem-sucedida, cada local trunca a saída (`truncateToolOut
 2. Hooks podem **observar**, **modificar** (mensagens, entrada da tool, resposta, saída da tool) ou **bloquear**.
 3. Uma chamada de tool bloqueada vira observação para o modelo e a execução segue (paridade com o Python); uma chamada ao modelo bloqueada falha a chamada.
 4. Helpers prontos para os dois casos comuns: restringir o hook a tools/agentes e exigir aprovação.
-5. Custo zero sem hooks anexados (uma consulta ao ctx).
+5. Custo quase zero sem hooks anexados (uma consulta ao ctx e no máximo uma alocação pequena por chamada; veja `BenchmarkKickoffNoHooks`).
 6. Funciona dentro e fora do `Kickoff` (baseado em ctx, como o `ContextWithUsage`).
 
 ---
 
 ## 3. Esboço da API pública (pacote raiz)
+
+> Esboço como proposto. A API entregue adiciona `ModelCall.Blocked`, `DelegatedBy` (nos dois tipos), `ToolInvocation.Facts`, `BlockedError.Err`, o tipo `ApproveFunc` e `ApprovalSource`; veja `hooks.go`, `docs/pt-BR/hooks.md` e §9.2–§9.3.
 
 ### 3.1 Tipos
 
@@ -165,6 +167,8 @@ Novo `EventHookBlocked = "hook_blocked"` com `Agent`, `Task` e `Attrs{"point", "
 
 ### 4.1 Um ponto único por tipo de chamada (PR 1, sem mudança de comportamento)
 
+> Como entregue: `modelCall`, `modelCallReAct` (turnos ReAct, devolve as specs oferecidas), `modelCallText` (ciente de streaming), `modelCallWithTools` (devolve as specs oferecidas) e `invokeTool(ctx, a, t, tool, ToolInvocation) toolRun`; os callers registram log, emitem progresso e param em `toolRun.Abort`.
+
 Refatorar todos os locais da §1.1 para passar por três funcs internas, e todos os da §1.2 por uma:
 
 ```go
@@ -200,7 +204,8 @@ Hooks rodam na goroutine da chamada; waves Async e stages paralelos os chamam de
 |---|---|
 | `hooks.go` (novo) | tipos, `Block`, `ErrBlocked`, `ContextWithHooks`, despacho, helpers |
 | `invoke.go` (novo) | pontos únicos `modelCall*`, `invokeTool` |
-| `executor.go`, `toolcall.go`, `structured.go`, `loop.go`, `crew.go`, `stream.go` | locais de chamada → pontos únicos |
+| `executor.go`, `toolcall.go`, `structured.go`, `loop.go`, `crew.go`, `delegation.go` | locais de chamada → pontos únicos; a delegação propaga bloqueios (`stream.go` inalterado) |
+| `invoke_guard_test.go`, `invoke_test.go`, `hooks_test.go`, `hooks_helpers_test.go`, `hooks_review_test.go` | proteção contra chamadas diretas; testes dos hooks |
 | `toolcall.go` | `ToolTrace.Blocked` (json `blocked,omitempty`) |
 | `crew.go` | `Crew.WithHooks`, anexar no `Kickoff` |
 | `event.go` | `EventHookBlocked` |
@@ -253,7 +258,7 @@ gofmt, vet, `test -race` no Go 1.26.x e 1.27.x, cobertura ≥ 90% nos pacotes to
 
 ## 9. Decisões
 
-### 9.1 Propostas (confirmar antes da Fase 1)
+### 9.1 Confirmadas (2026-12-04)
 
 | ID | Decisão | Proposta | Alternativas |
 |---|---|---|---|
@@ -270,7 +275,7 @@ gofmt, vet, `test -race` no Go 1.26.x e 1.27.x, cobertura ≥ 90% nos pacotes to
 | **D-H11** | Refatorar antes | PR 1 canaliza toda chamada por pontos únicos antes de existir hook | Pôr hooks em cada um dos ~14 locais |
 | **D-H12** | Streaming | Hooks "after" veem o texto montado; deltas já enviados não voltam | Bufferizar o stream quando houver hooks "after" (anula o streaming) |
 
-### 9.2 Resolvido no PR 2
+### 9.2 Resolvido durante a implementação (PRs 2–3)
 
 - `Iteration` é a iteração do loop (react, tools, gather), a tentativa de reparo (structured) ou a rodada de refinamento (evaluate, rewrite); 0 em plan, answer e manager.
 - O `AfterModelCall` em tool calling nativo pode editar ou remover `ToolCalls`; cada chamada ainda passa pelas checagens de argumentos antes de uma tool rodar. Pôr `ToolResponse` em nil faz a chamada falhar.
@@ -279,6 +284,22 @@ gofmt, vet, `test -race` no Go 1.26.x e 1.27.x, cobertura ≥ 90% nos pacotes to
 - Uma chamada bloqueada do gerente hierárquico faz o Kickoff falhar (fail-closed) em vez de cair no primeiro agente, que é o que qualquer outro erro do gerente continua fazendo.
 - Uma entrada nativa editada que falha nas checagens de argumentos chega ao modelo como `Error: …` (`ToolTrace.Failed`), não como bloqueio. As checagens rodam em todo caminho nativo depois dos hooks before (o gather nativo da saída estruturada não tinha nenhuma).
 - O filtro de `ModelCall.Tools` é aplicado de verdade: uma chamada a uma tool que não foi oferecida naquele turno recebe a resposta de tool inexistente.
+
+### 9.3 Correções da revisão pré-release (2026-12-11)
+
+Uma revisão de plano, código e segurança antes da tag v1.3.0 encontrou lacunas; todas corrigidas no PR de revisão:
+
+- **Fail-closed:** um `*BlockedError` nil tipado agora bloqueia (`Source: "nil-error"`); um erro de hook cujo método `Error` dá panic é recuperado como bloqueio.
+- **Delegação (D-H5):** um bloqueio dentro de um coworker delegado faz o Kickoff falhar. A tool de delegação devolve o erro `ErrBlocked`, e o `invokeTool` interrompe o agente que delegou (`toolRun.Abort`), então o motivo nunca chega ao modelo dele. Qualquer tool que devolva um erro que case com `ErrBlocked` se comporta igual.
+- **`ForAgents` segue a delegação:** `ModelCall.DelegatedBy` / `ToolInvocation.DelegatedBy` (da pilha de delegação) e o `ForAgents` casa com o agente ou com qualquer um que delegou.
+- **Filtro de tools aplicado no ReAct:** `ModelCall.Tools` vem preenchido também nos turnos ReAct (`modelCallReAct`), e a Action é resolvida contra as specs oferecidas. Tirar o `emit_result` de uma captura estruturada por tool-call bloqueia.
+- **Precedência de erros:** erros de hooks after são ignorados em chamadas ao modelo que falharam (o erro real é devolvido; o fallback do gerente continua funcionando) e em chamadas de tool que um hook before bloqueou (um evento, observação original).
+- **Vazamentos:** erros comuns de hook chegam ao modelo como `blocked by policy` (o original fica em `BlockedError.Err`, no erro do Kickoff e no `Err` redigido do evento); `ToolTrace.Args` e os logs de tool registram a entrada editada pelo hook.
+- **Facts:** `ToolInvocation.Facts` permite aos hooks after filtrar facts; chamadas bloqueadas ou que falharam não guardam nenhum.
+- **Gather nativo:** os argumentos do modelo são checados (tamanho/profundidade) antes dos hooks, como no loop de tools nativo.
+- **Campos descritivos** de `ModelCall` / `ToolInvocation` são restaurados depois de cada hook (um hook não consegue virar `Native` para pular as checagens de argumentos).
+- **Progresso:** chamadas de tool bloqueadas não emitem o evento de progresso `tool_invoked`.
+- **Testes novos:** hooks after em chamadas que falharam, interceptação da delegação e das tools de memória, os dois caminhos de gather, valores de `Iteration`, `ContextWithHooks` com `Agent.Execute`, bloqueio por erro comum e por nil tipado, benchmarks.
 
 ---
 

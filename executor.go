@@ -80,6 +80,7 @@ func executeTaskDefault(ctx context.Context, a *Agent, t *Task, contextText stri
 	}
 
 	var collectedFacts []Fact
+	specs := toToolSpecs(tools)
 
 	for i := 0; i < maxIter; i++ {
 		select {
@@ -94,7 +95,7 @@ func executeTaskDefault(ctx context.Context, a *Agent, t *Task, contextText stri
 			Agent:     a.Role,
 			Iteration: i,
 		})
-		out, err := modelCall(ctx, a, t, PurposeReact, i, messages)
+		out, offered, err := modelCallReAct(ctx, a, t, PurposeReact, i, messages, specs)
 		if err != nil {
 			return "", collectedFacts, fmt.Errorf("agent %q: %w", a.Role, err)
 		}
@@ -114,22 +115,27 @@ func executeTaskDefault(ctx context.Context, a *Agent, t *Task, contextText stri
 
 		messages = append(messages, AssistantMessage(out))
 
-		tool, found := findTool(tools, action)
+		tool, found := offeredTool(tools, offered, action)
 		var observation string
 		if !found {
 			observation = fmt.Sprintf("Error: tool %q does not exist. Available tools: %s.",
-				action, strings.Join(toolNames(tools), ", "))
+				action, strings.Join(offeredNames(offered), ", "))
 		} else {
-			log.InfoContext(ctx, "tool invoked", "agent", a.Role, "tool", action, "input", input)
 			run := invokeTool(ctx, a, t, tool, ToolInvocation{Tool: action, Input: input, Iteration: i})
+			log.InfoContext(ctx, "tool invoked", "agent", a.Role, "tool", action, "input", run.Input, "blocked", run.Blocked)
+			if run.Abort != nil {
+				return "", collectedFacts, fmt.Errorf("agent %q: tool %q: %w", a.Role, action, run.Abort)
+			}
 			observation = run.Output
 			collectedFacts = dedupFacts(collectedFacts, run.Facts)
-			emitProgress(ctx, Progress{
-				Agent:    a.Role,
-				Event:    "tool_invoked",
-				Tool:     action,
-				Duration: run.Duration,
-			})
+			if !run.Blocked {
+				emitProgress(ctx, Progress{
+					Agent:    a.Role,
+					Event:    "tool_invoked",
+					Tool:     action,
+					Duration: run.Duration,
+				})
+			}
 		}
 
 		messages = append(messages, UserMessage("Observation: "+observation))

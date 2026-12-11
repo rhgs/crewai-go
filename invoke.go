@@ -3,6 +3,7 @@ package crewai
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"slices"
 	"time"
@@ -21,6 +22,22 @@ func modelCall(ctx context.Context, a *Agent, t *Task, purpose string, iteration
 		return "", err
 	}
 	return c.Response, nil
+}
+
+// modelCallReAct is modelCall for ReAct turns that offer text tools. specs
+// describe those tools to the hooks (ModelCall.Tools); the returned specs
+// are the ones still offered after the before hooks, and callers resolve
+// the model's Action with offeredTool so a filtered tool cannot run.
+func modelCallReAct(ctx context.Context, a *Agent, t *Task, purpose string, iteration int, messages []Message, specs []ToolSpec) (string, []ToolSpec, error) {
+	c, err := hookedModelCall(ctx, a, t, purpose, iteration, messages, specs, func(ctx context.Context, llm LLM, c *ModelCall) error {
+		var err error
+		c.Response, err = llm.Call(ctx, c.Messages)
+		return err
+	})
+	if err != nil {
+		return "", nil, err
+	}
+	return c.Response, c.Tools, nil
 }
 
 // modelCallText is modelCall for final-answer paths that may stream: when a
@@ -96,6 +113,7 @@ func hookedModelCall(ctx context.Context, a *Agent, t *Task, purpose string, ite
 	}
 
 	c.Agent, c.Task = callLabels(a, t)
+	c.DelegatedBy = slices.Clone(delegationStack(ctx))
 	if a != nil && a.LLM != nil {
 		c.Model = a.LLM.Model()
 	}
@@ -111,14 +129,18 @@ func hookedModelCall(ctx context.Context, a *Agent, t *Task, purpose string, ite
 	}
 	err := withModelCallEvents(ctx, a, t, purpose, iteration, run)
 	if err != nil {
-		c.Response, c.ToolResponse = "", nil
+		// The call already failed: after hooks observe it, and their
+		// errors are ignored so the caller still sees the real error
+		// (context.Canceled, provider errors, ErrNoLLM).
+		c.Response, c.ToolResponse, c.Err = "", nil, err
+		runModelHooks(ctx, hooks, true, c)
+		return c, err
 	}
-	c.Err = err
 	if be := runModelHooks(ctx, hooks, true, c); be != nil {
 		emitHookBlocked(ctx, HookAfterModelCall, c.Agent, c.Task, "", be)
 		return c, be
 	}
-	return c, err
+	return c, nil
 }
 
 // callLabels returns the agent role and task label used by hooks and events.
@@ -191,15 +213,23 @@ type toolRun struct {
 	Failed   bool
 	Blocked  bool
 	Duration time.Duration
-	// Facts are the FactSource facts after a successful, unblocked call.
+	// Facts are the FactSource facts after a successful, unblocked call,
+	// as left by the after hooks.
 	Facts []Fact
+	// Input is the input the tool ran with (or would have run with), after
+	// any before-hook edit. Use it for traces and logs.
+	Input string
+	// Abort is set when the tool itself returned an error matching
+	// ErrBlocked (a hook blocked a call inside it, e.g. a delegated
+	// coworker's model call). The caller must stop and return it (D-H5).
+	Abort error
 }
 
 // invokeTool is the single choke point for running a tool the model asked
 // for (D-H11). Callers resolve the tool (unknown names never get here) and
-// fill inv's Tool, Input, CallID, Native and Iteration; they log and emit
-// progress. invokeTool runs the tool hooks and the tool, bounds the output
-// and collects facts.
+// fill inv's Tool, Input, CallID, Native and Iteration; they log, emit
+// progress and stop when run.Abort is set. invokeTool runs the tool hooks
+// and the tool, bounds the output and collects facts.
 func invokeTool(ctx context.Context, a *Agent, t *Task, tool Tool, inv ToolInvocation) toolRun {
 	start := time.Now()
 	hooks := hooksFromCtx(ctx)
@@ -210,20 +240,29 @@ func invokeTool(ctx context.Context, a *Agent, t *Task, tool Tool, inv ToolInvoc
 	}
 
 	inv.Agent, inv.Task = callLabels(a, t)
+	inv.DelegatedBy = slices.Clone(delegationStack(ctx))
 	var run toolRun
 	if be := runToolHooks(ctx, hooks, false, &inv); be != nil {
 		emitHookBlocked(ctx, HookBeforeToolCall, inv.Agent, inv.Task, inv.Tool, be)
 		inv.Blocked, inv.Err = true, be
 		inv.Output = blockedObservation(inv.Tool, be)
 		run.Blocked = true
+		runToolHooks(ctx, hooks, true, &inv) // observe only: already blocked
 	} else {
 		run = checkAndCallTool(ctx, tool, &inv)
+		inv.Facts = run.Facts
+		if be := runToolHooks(ctx, hooks, true, &inv); be != nil {
+			emitHookBlocked(ctx, HookAfterToolCall, inv.Agent, inv.Task, inv.Tool, be)
+			inv.Output = blockedObservation(inv.Tool, be)
+			inv.Facts = nil
+			run.Blocked, run.Failed = true, false
+		}
+		if run.Failed || run.Blocked {
+			inv.Facts = nil
+		}
+		run.Facts = inv.Facts
 	}
-	if be := runToolHooks(ctx, hooks, true, &inv); be != nil {
-		emitHookBlocked(ctx, HookAfterToolCall, inv.Agent, inv.Task, inv.Tool, be)
-		inv.Output = blockedObservation(inv.Tool, be)
-		run.Blocked, run.Failed, run.Facts = true, false, nil
-	}
+	run.Input = inv.Input
 	run.Output = truncateToolOutput(inv.Output)
 	run.Duration = time.Since(start)
 	return run
@@ -233,7 +272,7 @@ func invokeTool(ctx context.Context, a *Agent, t *Task, tool Tool, inv ToolInvoc
 // MaxToolArgsDepth) on every native path, after any hook edit (§6), then
 // runs the tool and records its result in inv.
 func checkAndCallTool(ctx context.Context, tool Tool, inv *ToolInvocation) toolRun {
-	var run toolRun
+	run := toolRun{Input: inv.Input}
 	if inv.Native {
 		if err := validateToolArgs(json.RawMessage(inv.Input)); err != nil {
 			inv.Err = err
@@ -249,6 +288,9 @@ func checkAndCallTool(ctx context.Context, tool Tool, inv *ToolInvocation) toolR
 		inv.Output = fmt.Sprintf("Error running tool %q: %v", inv.Tool, err)
 		run.Failed = true
 		run.Output = inv.Output
+		if errors.Is(err, ErrBlocked) {
+			run.Abort = err
+		}
 		return run
 	}
 	inv.Output = truncateToolOutput(result)
