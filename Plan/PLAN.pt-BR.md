@@ -113,18 +113,18 @@ crewai (raiz)          Agent, Task, Crew, Process, Tool, Memory/MemoryStore/Memo
 - [x] Documentação: README + guias bilíngues + MCP + SECURITY + flows/rag/declarative/training; 27 exemplos.
 - [x] `go build`, `go vet` e `go test ./...` limpos.
 
-### Snapshot de maturidade (2026-12-04 — v1.2.0)
+### Snapshot de maturidade (2026-12-11 — v1.3.0)
 
 | Métrica | Valor |
 |---------|-------|
-| Última release | **v1.2.0** (2026-12-04) — contabilização de uso de tokens (PRs #61–#63) |
-| Release anterior | v1.1.0 (2026-12-04) — provedor OrcaRouter + hooks de gateway no `llm/openai` (PR #59); Go mínimo 1.26 |
+| Última release | **v1.3.0** (2026-12-11) — hooks de execução (PRs #66–#69) |
+| Release anterior | v1.2.0 (2026-12-04) — contabilização de uso de tokens (PRs #61–#63) |
 | LOC Go (aprox.) | ~25k+ |
 | Dependências externas | 0 (stdlib) |
 | Cobertura — núcleo (`crewai`) | ~94% |
 | Cobertura — `mcp` / `tools` / `llm/*` / `internal/pathjail` | todos ≥ 90% |
-| Exemplos executáveis | 29 (+ espelhos pt-BR): +usage |
-| Documentação | README + guias bilíngues + MCP + SECURITY + flows/rag/declarative/training |
+| Exemplos executáveis | 30 (+ espelhos pt-BR): +hooks |
+| Documentação | README + guias bilíngues + MCP + SECURITY + flows/rag/declarative/training/hooks |
 | CI | GitHub Actions (`gofmt`, `vet`, `test -race`, cobertura ≥ 90%) em Go 1.26.x + 1.27.x + CodeQL |
 
 ### Compatibilidade v1 (freeze da superfície v0.9.0)
@@ -191,7 +191,7 @@ sugerida (maior impacto / menor esforço primeiro):
 - [x] **JSON Schema expandido** + `WithStrictSchema`.
 - [x] **`RedactHandler`**, jail OutputFile, single-flight do Kickoff.
 - [x] **Tool de delegação** `delegate_to_coworker` + `EnableDelegationTool`.
-- [x] Tags **v0.1.0 … v1.2.0**; docs bilíngues; CI + CodeQL.
+- [x] Tags **v0.1.0 … v1.3.0**; docs bilíngues; CI + CodeQL.
 
 ### P0 — Publicação e fundamentos
 
@@ -348,7 +348,7 @@ race-clean, docs EN+PT, sem novas deps no core salvo aceite explícito).
 | Entregue (memory-async P3) | **M5** `recall_memory` / `remember` | Opt-in `EnableMemoryTools` (D-MT1–D-MT5) |
 | Entregue (memory-async P3) | **A5** alias `Process=DAG` | `const DAG = Sequential` + `WithAsyncAll` (D-A7) |
 | P1 (v1.2.0) | **Contabilização de uso de tokens** | **Entregue na v1.2.0** (PRs #61–#63): [`PLAN.usage.pt-BR.md`](PLAN.usage.pt-BR.md) — canal `ReportUsage` via context, totais em `TaskOutput` / `CrewOutput`, D-U1–D-U10 |
-| P1 (v1.3.0) | **Hooks de execução** | **Em andamento** (decisões confirmadas; PR 1 em revisão): [`PLAN.hooks.pt-BR.md`](PLAN.hooks.pt-BR.md) — antes/depois da chamada ao modelo e à tool, bloqueio fail-closed, `RequireApproval`, D-H1–D-H12 |
+| P1 (v1.3.0) | **Hooks de execução** | **Entregue na v1.3.0** (PRs #66–#69): [`PLAN.hooks.pt-BR.md`](PLAN.hooks.pt-BR.md) — antes/depois da chamada ao modelo e à tool, bloqueio fail-closed, `RequireApproval`, D-H1–D-H12 |
 
 ## 7. Decisões em aberto
 

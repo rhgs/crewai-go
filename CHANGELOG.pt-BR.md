@@ -7,9 +7,13 @@ segue o [Versionamento Semantico](https://semver.org/lang/pt-BR/).
 
 ## [Unreleased]
 
+## [v1.3.0] — 2026-12-11
+
+Release aditiva sobre o contrato v1. Exige Go 1.26+ (sem mudança).
+
 ### Adicionado
 
-- **Hooks de execução** (`Plan/PLAN.hooks.pt-BR.md`, PR 2 de 4): `Hooks` com
+- **Hooks de execução** (`Plan/PLAN.hooks.pt-BR.md`, [`docs/pt-BR/hooks.md`](docs/pt-BR/hooks.md)): `Hooks` com
   `BeforeModelCall` / `AfterModelCall` / `BeforeToolCall` /
   `AfterToolCall` interceptam toda chamada ao modelo e às tools feita pelo
   núcleo. Os hooks podem observar, editar (`ModelCall.Messages` / `Tools` /
@@ -24,24 +28,36 @@ segue o [Versionamento Semantico](https://semver.org/lang/pt-BR/).
   `hook_blocked` e as constantes exportadas `Purpose*` e `Hook*`. Edições
   de mensagens valem só para a chamada atual; a entrada editada da tool é
   validada de novo e a saída editada é truncada de novo. Uma tool que um
-  hook before tira de `ModelCall.Tools` não roda nem se o modelo chamá-la
-  (é tratada como tool inexistente).
-- **Helpers de hooks** (PR 3 de 4): `ForTools(names, h)` restringe os hooks
+  hook before tira de `ModelCall.Tools` não roda nem se o modelo chamá-la,
+  nos modos nativo e ReAct (é tratada como tool inexistente).
+  `ModelCall.DelegatedBy` / `ToolInvocation.DelegatedBy` listam os papéis
+  que delegaram; `ToolInvocation.Facts` permite aos hooks after filtrar
+  facts. Erros comuns de hook chegam ao modelo como `blocked by policy` (o
+  original fica em `BlockedError.Err` e no erro do Kickoff); um bloqueio
+  dentro de um coworker delegado faz o Kickoff falhar; `ToolTrace.Args`
+  registra a entrada editada pelo hook; chamadas de tool bloqueadas não
+  emitem o progresso `tool_invoked`.
+- **Helpers de hooks**: `ForTools(names, h)` restringe os hooks
   de tool a algumas tools, `ForAgents(roles, h)` restringe todos os pontos a
-  alguns agentes e `RequireApproval(tools, approve)` bloqueia chamadas de
+  alguns agentes (e às chamadas feitas em nome deles via delegação) e `RequireApproval(tools, approve)` bloqueia chamadas de
   tool a menos que uma `ApproveFunc` devolva true (erro, aprovador nil e ctx
   cancelado também bloqueiam). Novo exemplo offline `examples/hooks`.
 
 ### Alterado
 
-- **Toda chamada ao modelo emite eventos `llm_call_*`** (`Plan/PLAN.hooks.pt-BR.md`,
-  PR 1 de 4): as chamadas ao modelo e às tools agora passam por pontos únicos
+- **Toda chamada ao modelo emite eventos `llm_call_*`** (`Plan/PLAN.hooks.pt-BR.md`):
+  as chamadas ao modelo e às tools agora passam por pontos únicos
   internos, então o tool calling nativo, a saída estruturada (gather e
   captura), o loop agêntico (plan, evaluate, rewrite) e o gerente hierárquico
   emitem `llm_call_started` / `llm_call_completed` com atributos de uso, como
   o caminho ReAct já fazia. O novo `Attrs["purpose"]` desses eventos diz qual
   é a chamada (`react`, `answer`, `tools`, `gather`, `structured`, `plan`,
   `evaluate`, `rewrite`, `manager`). Quem conta eventos vai ver mais deles.
+- **Toolchain** `go1.26.11` → `go1.26.12` (linha toolchain do `go.mod` e o
+  pin do `govulncheck` no pre-commit) pelas correções de `net/http`
+  GO-2026-7049, GO-2026-7051 e GO-2026-7052. O mínimo continua `go 1.26`;
+  quem consome compila com o próprio Go: a linha toolchain não vale para
+  eles, então atualize para 1.26.12+ ou 1.27.x para ter essas correções.
 
 ### Corrigido
 
@@ -704,7 +720,8 @@ Primeira release pública: um port idiomático do núcleo do framework CrewAI pa
   chamadas entre agentes em tempo de execução), sem streaming, memória apenas em
   processo, sem function calling nativo. Veja `Plan/PLAN.md` para o roadmap completo.
 
-[Unreleased]: https://github.com/rhgs/crewai-go/compare/v1.2.0...HEAD
+[Unreleased]: https://github.com/rhgs/crewai-go/compare/v1.3.0...HEAD
+[v1.3.0]: https://github.com/rhgs/crewai-go/compare/v1.2.0...v1.3.0
 [v1.2.0]: https://github.com/rhgs/crewai-go/compare/v1.1.0...v1.2.0
 [v1.1.0]: https://github.com/rhgs/crewai-go/compare/v1.0.0...v1.1.0
 [v1.0.0]: https://github.com/rhgs/crewai-go/compare/v0.9.0...v1.0.0

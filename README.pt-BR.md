@@ -39,6 +39,7 @@
 - [Agentic loop](#agentic-loop)
 - [Saída estruturada](#saída-estruturada)
 - [Guardrails](#guardrails)
+- [Hooks de execução](#hooks-de-execução)
 - [Facts e proveniência](#facts-e-proveniência)
 - [MCP](#mcp-model-context-protocol)
 - [Flows](#flows)
@@ -90,6 +91,7 @@
 - 📡 **Progresso e warnings** — callbacks `WithProgress` em tempo real e warnings não-fatais por tarefa.
 - 🌊 **Streaming** — `StreamingLLM` opcional + `Crew.WithStream` para deltas de tokens da resposta final (ReAct/native sem tools); demux Task/Agent em waves Async.
 - 🧮 **Uso de tokens** — tokens reportados pelo provider (entrada, saída, cache, reasoning) por tarefa, agente e crew em todo caminho de chamada, inclusive streaming.
+- 🪝 **Hooks de execução** — interceptam toda chamada ao modelo e às tools para observar, editar ou bloquear: aprovação de tools, redação de prompts, filtro de respostas. Fail-closed.
 - 🔀 **Flows** — runner event-driven tipado `Flow[S]` (`Start` / `Listen` / `Router`) que compõe crews como steps sem substituir Sequential/Hierarchical/Staged.
 - 📊 **Eventos de lifecycle** — `WithEvents` / `CrewEvent` telemetria de metadados (llm_call, turns ReAct, repairs) junto com Progress.
 - ✅ **Testável** — LLM mock incluído; ~90% de cobertura no núcleo.
@@ -550,6 +552,34 @@ Guardrails de task tambem podem ser definidos via `tarefa.WithGuardrail(...)`.
 Em caso de falha, `Kickoff` retorna `crewai.ErrBlockedByGuardrail` — a saida
 nunca e parcialmente retornada. Detalhes em [`docs/pt-BR/crews.md`](docs/pt-BR/crews.md).
 
+## Hooks de execução
+
+Os hooks interceptam toda chamada ao modelo e às tools, antes e depois de ela
+rodar. Eles podem observar, editar (mensagens, entrada da tool, respostas,
+saída da tool) ou bloquear. Diferente dos guardrails, agem antes de os efeitos
+colaterais acontecerem.
+
+```go
+crew.WithHooks(
+    // Pergunta antes de qualquer requisição web.
+    crewai.RequireApproval([]string{"http_fetch"}, func(ctx context.Context, t *crewai.ToolInvocation) (bool, error) {
+        return askOperator(ctx, t.Tool, t.Input)
+    }),
+    // Nunca deixa o modelo gravar arquivos.
+    crewai.ForTools([]string{"write_file"}, crewai.Hooks{
+        BeforeToolCall: func(context.Context, *crewai.ToolInvocation) error {
+            return crewai.Block("writing files is disabled", "policy")
+        },
+    }),
+)
+```
+
+Uma chamada de tool bloqueada chega ao modelo (`Tool "write_file" blocked: …`)
+e a execução continua; uma chamada ao modelo bloqueada falha com
+`crewai.ErrBlocked`. Os hooks são fail-closed: qualquer erro ou panic
+bloqueia. Anexe por crew (`WithHooks`) ou por contexto (`ContextWithHooks`).
+Detalhes em [`docs/pt-BR/hooks.md`](docs/pt-BR/hooks.md).
+
 ## Facts e proveniência
 
 Um **Fact** e uma peca de dado produzida por um conector deterministico, nao
@@ -706,6 +736,7 @@ go run ./examples/custom_llm     # offline, sem chave
 go run ./examples/flows_research # Flow[S] Start/Listen/Router (offline)
 go run ./examples/ollama         # Ollama local (ou OLLAMA_CLOUD=1)
 go run ./examples/streaming     # deltas WithStream (mock offline)
+go run ./examples/hooks          # hooks de redação / bloqueio / aprovação (mock offline)
 go run ./examples/async_tasks    # waves Task.Async (mock offline)
 go run ./examples/memory_file    # FileStore JSONL entre Kickoffs
 go run ./examples/memory_embed   # AutoEmbed + Query por cosseno (mock)
@@ -739,6 +770,7 @@ go run ./examples/xai_oauth
 | Tasks | [PT](docs/pt-BR/tasks.md) | [EN](docs/tasks.md) |
 | Crews | [PT](docs/pt-BR/crews.md) | [EN](docs/crews.md) |
 | Tools | [PT](docs/pt-BR/tools.md) | [EN](docs/tools.md) |
+| Hooks de execução | [PT](docs/pt-BR/hooks.md) | [EN](docs/hooks.md) |
 | Flows | [PT](docs/pt-BR/flows.md) | [EN](docs/flows.md) |
 | Padrão RAG | [PT](docs/pt-BR/rag.md) | [EN](docs/rag.md) |
 | Crews declarativos | [PT](docs/pt-BR/declarative.md) | [EN](docs/declarative.md) |
@@ -750,7 +782,19 @@ go run ./examples/xai_oauth
 | Plano / Roadmap | [PT](Plan/PLAN.pt-BR.md) | [EN](Plan/PLAN.md) |
 | Política de segurança | [PT](SECURITY.pt-BR.md) | [EN](SECURITY.md) |
 
-### Novidades da v1.2.0
+### Novidades da v1.3.0
+
+Release aditiva sobre o contrato v1. Exige Go 1.26+ (sem mudança desde a v1.1.0).
+
+| Recurso | Descrição | Docs (PT) | Docs (EN) |
+|---------|-----------|-----------|-----------|
+| **Hooks de execução** | `Hooks` com `BeforeModelCall` / `AfterModelCall` / `BeforeToolCall` / `AfterToolCall` em toda chamada ao modelo e às tools. Observam, editam ou bloqueiam; fail-closed. Anexe com `Crew.WithHooks` ou `ContextWithHooks`. | [docs/pt-BR/hooks.md](docs/pt-BR/hooks.md) | [docs/hooks.md](docs/hooks.md) |
+| **Bloqueio** | `Block(reason, source)`, `*BlockedError`, `ErrBlocked`. Tools bloqueadas chegam ao modelo e a execução continua; `ToolTrace.Blocked`; evento `hook_blocked`. | [docs/pt-BR/hooks.md](docs/pt-BR/hooks.md#bloqueando) | [docs/hooks.md](docs/hooks.md#blocking) |
+| **Helpers** | `ForTools`, `ForAgents`, `RequireApproval` (aprovação humana de tools). | [docs/pt-BR/hooks.md](docs/pt-BR/hooks.md#helpers) | [docs/hooks.md](docs/hooks.md#helpers) |
+| **Eventos** | Toda chamada ao modelo (inclusive saída estruturada, loop agêntico e gerente) agora emite `llm_call_*` com o atributo `purpose`. | [docs/pt-BR/crews.md](docs/pt-BR/crews.md) | [docs/crews.md](docs/crews.md) |
+| **Exemplo** | `examples/hooks` (offline). | [examples/](examples/) | [examples/](examples/) |
+
+#### Antes, na v1.2.0
 
 Release aditiva sobre o contrato v1. Exige Go 1.26+ (sem mudança desde a v1.1.0).
 
@@ -798,7 +842,7 @@ Freeze da API da v0.9.0. **v1.x é aditiva** — breaking change exige path de m
 
 **Também na v0.3.0**: native tool calling, web search, logging estruturado via `log/slog`, redação de segredos.
 
-Veja o [CHANGELOG](CHANGELOG.pt-BR.md) para a lista completa de mudanças e o [release v1.2.0](https://github.com/rhgs/crewai-go/releases/tag/v1.2.0) para detalhes.
+Veja o [CHANGELOG](CHANGELOG.pt-BR.md) para a lista completa de mudanças e o [release v1.3.0](https://github.com/rhgs/crewai-go/releases/tag/v1.3.0) para detalhes.
 
 
 ## Testes
@@ -825,6 +869,7 @@ Os testes são **hermeticos**: usam o LLM `mock` e `httptest`, sem chamadas de r
 | `Process.hierarchical` | `crewai.Hierarchical`             |
 | `Process.staged`       | `crewai.Staged`                   |
 | `@tool` / `BaseTool`   | `crewai.NewTool` / `crewai.Tool`  |
+| hooks `@before_tool_call` / `@on(...)` | `crewai.Hooks` + `Crew.WithHooks` / `ContextWithHooks` |
 | `@start` / `@listen` / `@router` | `Flow[S].Start` / `Listen` / `Router` |
 | litellm                | interface `LLM` (openai/anthropic)|
 
@@ -884,7 +929,7 @@ Isto é contrato documentado, não feature faltando. Não bloqueia `v1.0.0`. Rac
 - **MCP** — servidores são confiáveis; descriptions e resultados entram no contexto do modelo. Use `FilterTools`, allowlists de rede e least privilege.
 - **RAG / vector DB / OpenTelemetry** — fora do núcleo. RAG é padrão de docs/exemplo.
 
-Entregue no freeze da v1.0.0: **M5** `recall_memory` / `remember` (opt-in) e **A5** `Process=DAG` (alias de Sequential). Ainda adiado (depois da v1.2, se houver demanda): stream parcial de tool-call, `unevaluated*`, defaults OAuth da xAI — ver [Plan/PLAN.deferred-backlog.pt-BR.md](Plan/PLAN.deferred-backlog.pt-BR.md).
+Entregue no freeze da v1.0.0: **M5** `recall_memory` / `remember` (opt-in) e **A5** `Process=DAG` (alias de Sequential). Ainda adiado (depois da v1.3, se houver demanda): stream parcial de tool-call, `unevaluated*`, defaults OAuth da xAI — ver [Plan/PLAN.deferred-backlog.pt-BR.md](Plan/PLAN.deferred-backlog.pt-BR.md).
 
 ## Contribuindo
 

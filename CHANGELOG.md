@@ -7,9 +7,13 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [v1.3.0] — 2026-12-11
+
+Additive release on the v1 contract. Requires Go 1.26+ (unchanged).
+
 ### Added
 
-- **Execution hooks** (`Plan/PLAN.hooks.md`, PR 2 of 4): `Hooks` with
+- **Execution hooks** (`Plan/PLAN.hooks.md`, [`docs/hooks.md`](docs/hooks.md)): `Hooks` with
   `BeforeModelCall` / `AfterModelCall` / `BeforeToolCall` /
   `AfterToolCall` intercept every model and tool call the core makes. Hooks
   can observe, edit (`ModelCall.Messages` / `Tools` / `Response` /
@@ -23,17 +27,23 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   exported `Purpose*` and `Hook*` constants. Message edits apply to the
   current call only; edited tool input is re-validated and edited output is
   re-truncated. A tool a before hook filters out of `ModelCall.Tools`
-  cannot run even if the model calls it (reported as an unknown tool).
-- **Hook helpers** (PR 3 of 4): `ForTools(names, h)` scopes tool hooks to
-  some tools, `ForAgents(roles, h)` scopes all points to some agents, and
+  cannot run even if the model calls it, in native and ReAct mode (reported
+  as an unknown tool). `ModelCall.DelegatedBy` / `ToolInvocation.DelegatedBy`
+  list the delegating roles; `ToolInvocation.Facts` lets after hooks filter
+  facts. Plain hook errors reach the model as `blocked by policy` (the
+  original stays in `BlockedError.Err` and the Kickoff error); a block inside
+  a delegated coworker fails the Kickoff; `ToolTrace.Args` records the
+  hook-edited input; blocked tool calls emit no `tool_invoked` progress.
+- **Hook helpers**: `ForTools(names, h)` scopes tool hooks to
+  some tools, `ForAgents(roles, h)` scopes all points to some agents (and to
+  calls made on their behalf through delegation), and
   `RequireApproval(tools, approve)` blocks tool calls unless an
   `ApproveFunc` returns true (errors, a nil approver and a cancelled ctx
   block too). New offline example `examples/hooks`.
 
 ### Changed
 
-- **Every model call emits `llm_call_*` events** (`Plan/PLAN.hooks.md`, PR 1
-  of 4): model and tool calls now go through single internal choke points,
+- **Every model call emits `llm_call_*` events** (`Plan/PLAN.hooks.md`): model and tool calls now go through single internal choke points,
   so native tool calling, structured output (gather and capture), the
   agentic loop (plan, evaluate, rewrite) and the hierarchical manager emit
   `llm_call_started` / `llm_call_completed` with usage attributes, as the
@@ -41,6 +51,11 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   call (`react`, `answer`, `tools`, `gather`, `structured`, `plan`,
   `evaluate`, `rewrite`, `manager`). Consumers that count events will see
   more of them.
+- **Toolchain** `go1.26.11` → `go1.26.12` (`go.mod` toolchain line and the
+  pre-commit `govulncheck` pin) for the `net/http` fixes GO-2026-7049,
+  GO-2026-7051 and GO-2026-7052. The minimum stays `go 1.26`; consumers
+  build with their own Go: the toolchain line does not apply to them, so
+  update to 1.26.12+ or 1.27.x to get these fixes.
 
 ### Fixed
 
@@ -677,7 +692,8 @@ First public release: an idiomatic Go port of the CrewAI framework core.
   runtime inter-agent calls), no streaming, in-process memory only, no native
   function calling. See `Plan/PLAN.md` for the full roadmap.
 
-[Unreleased]: https://github.com/rhgs/crewai-go/compare/v1.2.0...HEAD
+[Unreleased]: https://github.com/rhgs/crewai-go/compare/v1.3.0...HEAD
+[v1.3.0]: https://github.com/rhgs/crewai-go/compare/v1.2.0...v1.3.0
 [v1.2.0]: https://github.com/rhgs/crewai-go/compare/v1.1.0...v1.2.0
 [v1.1.0]: https://github.com/rhgs/crewai-go/compare/v1.0.0...v1.1.0
 [v1.0.0]: https://github.com/rhgs/crewai-go/compare/v0.9.0...v1.0.0

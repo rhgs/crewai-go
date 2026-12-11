@@ -120,6 +120,11 @@ LLM I/O itself is deterministic.
 - **Token usage**: `ReportUsage` and `UsageCollector` are concurrency-safe.
   Async waves and parallel stages report into the same task/crew collectors;
   totals are sums, so they do not depend on completion order.
+- **Execution hooks**: called on the goroutine of the call they intercept, so
+  Async waves and parallel stages call them concurrently. Hooks and
+  `RequireApproval` approvers **must** be concurrency-safe; serialise inside
+  the approver if your approval channel needs one request at a time. See
+  [Execution hooks](hooks.md#concurrency).
 
 ## Kickoff single-flight
 

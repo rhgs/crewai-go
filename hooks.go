@@ -39,15 +39,25 @@ type ModelCall struct {
 	Model     string // LLM.Model()
 	Purpose   string // one of the Purpose* constants
 	Iteration int    // loop iteration, refinement round or repair attempt; 0 when none
+	// DelegatedBy lists the roles that delegated to Agent through
+	// delegate_to_coworker, outermost first; nil outside delegation.
+	DelegatedBy []string
+
+	// Agent, Task, Model, Purpose, Iteration and DelegatedBy describe the
+	// call; edits to them are discarded after each hook.
 
 	// Messages is a copy of the request's message slice: edits apply to
 	// this call only and never leak into the agent's conversation (D-H6).
 	// The Message values are copied shallowly; replace a message instead
 	// of mutating its ToolCalls in place.
 	Messages []Message
-	// Tools are the tool specs sent on native tool-calling calls
-	// (Purpose "tools", "gather" or "structured" in tool-call mode); nil
-	// otherwise. Before hooks may filter them.
+	// Tools are the tools the model may call on this turn. On native
+	// tool-calling calls they are the specs sent to the provider; on ReAct
+	// turns ("react", "gather" in text mode) they describe the tools the
+	// system prompt lists. Before hooks may filter them, and a removed
+	// tool cannot run on this turn in either mode (the ReAct system prompt
+	// still names it unless the hook also edits Messages). Nil on calls
+	// that offer no tools.
 	Tools []ToolSpec
 
 	// Response is the text response (after hooks; "" for native calls).
@@ -72,6 +82,12 @@ type ToolInvocation struct {
 	CallID    string // native tool-call id ("" on ReAct)
 	Native    bool   // the call came from native tool calling (Input is JSON)
 	Iteration int    // loop iteration of the model turn that asked for it
+	// DelegatedBy lists the roles that delegated to Agent through
+	// delegate_to_coworker, outermost first; nil outside delegation.
+	DelegatedBy []string
+
+	// Agent, Task, Tool, CallID, Native, Iteration and DelegatedBy
+	// describe the call; edits to them are discarded after each hook.
 
 	// Input is the ReAct "Action Input" text or the native JSON
 	// arguments. An edited native Input is checked again against
@@ -81,6 +97,10 @@ type ToolInvocation struct {
 	// truncated to MaxToolOutputBytes, the "Error running tool" text, or
 	// the block message. An edited Output is truncated again.
 	Output string
+	// Facts are the FactSource facts of a successful call (after hooks).
+	// After hooks may filter or edit them, for instance when they clean
+	// Output; they are dropped when the call is blocked.
+	Facts []Fact
 	// Err is the tool's error, or the block error (after hooks; read-only).
 	Err error
 	// Blocked reports that a before hook blocked the call (after hooks).
@@ -144,6 +164,9 @@ func (e *BlockedError) Error() string {
 	if e.Reason != "" {
 		msg += ": " + e.Reason
 	}
+	if e.Err != nil {
+		msg += ": " + e.Err.Error()
+	}
 	return msg
 }
 
@@ -153,13 +176,22 @@ func (e *BlockedError) Is(target error) bool { return target == ErrBlocked }
 // Unwrap returns the hook's original error, if any.
 func (e *BlockedError) Unwrap() error { return e.Err }
 
-// asBlocked normalizes a hook error into a *BlockedError (fail-closed).
+// defaultBlockReason is what the model sees when a hook blocks with an
+// error that is not a *BlockedError: the error text may hold internal
+// details (hosts, stack traces), so it stays in BlockedError.Err.
+const defaultBlockReason = "blocked by policy"
+
+// asBlocked normalizes a hook error into a *BlockedError (fail-closed). A
+// typed-nil *BlockedError still blocks.
 func asBlocked(err error) *BlockedError {
 	var be *BlockedError
 	if errors.As(err, &be) {
-		return be
+		if be != nil {
+			return be
+		}
+		return &BlockedError{Reason: defaultBlockReason, Source: "nil-error"}
 	}
-	return &BlockedError{Reason: err.Error(), Err: err}
+	return &BlockedError{Reason: defaultBlockReason, Err: err}
 }
 
 type hooksNode struct {
@@ -195,20 +227,29 @@ func hooksFromCtx(ctx context.Context) []Hooks {
 	return out
 }
 
-// callHook runs fn, turning a panic into a block (D-H5).
-func callHook(fn func() error) (err error) {
+// callHook runs fn and normalizes its error, turning a panic (in the hook
+// or in its error's Error method) into a block (D-H5).
+func callHook(fn func() error) (be *BlockedError) {
 	defer func() {
 		if r := recover(); r != nil {
-			err = &BlockedError{Reason: "hook panicked", Source: "panic", Err: fmt.Errorf("hook panic: %v", r)}
+			be = &BlockedError{Reason: "hook panicked", Source: "panic", Err: fmt.Errorf("hook panic: %v", r)}
 		}
 	}()
-	return fn()
+	if err := fn(); err != nil {
+		be = asBlocked(err)
+		_ = be.Error() // surface a panicking Error method here, under recover
+	}
+	return be
 }
 
 // runModelHooks runs the before (outer→inner) or after (inner→outer) model
 // hooks and returns the first error as a *BlockedError.
 func runModelHooks(ctx context.Context, hooks []Hooks, after bool, c *ModelCall) *BlockedError {
-	var firstErr error
+	var first *BlockedError
+	agent, task, model, purpose, iter, by := c.Agent, c.Task, c.Model, c.Purpose, c.Iteration, c.DelegatedBy
+	restore := func() {
+		c.Agent, c.Task, c.Model, c.Purpose, c.Iteration, c.DelegatedBy = agent, task, model, purpose, iter, by
+	}
 	for i := range hooks {
 		h := hooks[i]
 		fn := h.BeforeModelCall
@@ -219,24 +260,27 @@ func runModelHooks(ctx context.Context, hooks []Hooks, after bool, c *ModelCall)
 		if fn == nil {
 			continue
 		}
-		if err := callHook(func() error { return fn(ctx, c) }); err != nil {
+		be := callHook(func() error { return fn(ctx, c) })
+		restore()
+		if be != nil {
 			if !after {
-				return asBlocked(err)
+				return be
 			}
-			if firstErr == nil {
-				firstErr = err
+			if first == nil {
+				first = be
 			}
 		}
 	}
-	if firstErr != nil {
-		return asBlocked(firstErr)
-	}
-	return nil
+	return first
 }
 
 // runToolHooks is runModelHooks for tool hooks.
 func runToolHooks(ctx context.Context, hooks []Hooks, after bool, t *ToolInvocation) *BlockedError {
-	var firstErr error
+	var first *BlockedError
+	agent, task, tool, id, native, iter, by := t.Agent, t.Task, t.Tool, t.CallID, t.Native, t.Iteration, t.DelegatedBy
+	restore := func() {
+		t.Agent, t.Task, t.Tool, t.CallID, t.Native, t.Iteration, t.DelegatedBy = agent, task, tool, id, native, iter, by
+	}
 	for i := range hooks {
 		h := hooks[i]
 		fn := h.BeforeToolCall
@@ -247,19 +291,18 @@ func runToolHooks(ctx context.Context, hooks []Hooks, after bool, t *ToolInvocat
 		if fn == nil {
 			continue
 		}
-		if err := callHook(func() error { return fn(ctx, t) }); err != nil {
+		be := callHook(func() error { return fn(ctx, t) })
+		restore()
+		if be != nil {
 			if !after {
-				return asBlocked(err)
+				return be
 			}
-			if firstErr == nil {
-				firstErr = err
+			if first == nil {
+				first = be
 			}
 		}
 	}
-	if firstErr != nil {
-		return asBlocked(firstErr)
-	}
-	return nil
+	return first
 }
 
 // emitHookBlocked reports a block (D-H10). The reason may quote prompts or
@@ -272,13 +315,13 @@ func emitHookBlocked(ctx context.Context, point, agent, task, tool string, be *B
 	if tool != "" {
 		attrs["tool"] = tool
 	}
-	emitEvent(ctx, CrewEvent{
+	emitEventErr(ctx, CrewEvent{
 		Type:  EventHookBlocked,
 		Agent: agent,
 		Task:  task,
 		Tool:  tool,
 		Attrs: attrs,
-	})
+	}, be.Err)
 }
 
 // blockedObservation is what the model sees for a blocked tool call.
@@ -301,14 +344,21 @@ func ForTools(names []string, h Hooks) Hooks {
 	return h
 }
 
-// ForAgents scopes every point of h to the agents with these roles (D-H8).
-// Calls without an agent role (none today) do not match. An empty roles list
-// matches no agent.
+// ForAgents scopes every point of h to calls made by, or on behalf of, the
+// agents with these roles (D-H8): a call matches when its Agent or any role
+// in DelegatedBy is listed, so a listed agent cannot escape the hook by
+// delegating to a coworker. An empty roles list matches no agent.
 func ForAgents(roles []string, h Hooks) Hooks {
-	h.BeforeModelCall = scopeModel(h.BeforeModelCall, func(c *ModelCall) bool { return slices.Contains(roles, c.Agent) })
-	h.AfterModelCall = scopeModel(h.AfterModelCall, func(c *ModelCall) bool { return slices.Contains(roles, c.Agent) })
-	h.BeforeToolCall = scopeTool(h.BeforeToolCall, func(t *ToolInvocation) bool { return slices.Contains(roles, t.Agent) })
-	h.AfterToolCall = scopeTool(h.AfterToolCall, func(t *ToolInvocation) bool { return slices.Contains(roles, t.Agent) })
+	match := func(agent string, by []string) bool {
+		if slices.Contains(roles, agent) {
+			return true
+		}
+		return slices.ContainsFunc(by, func(r string) bool { return slices.Contains(roles, r) })
+	}
+	h.BeforeModelCall = scopeModel(h.BeforeModelCall, func(c *ModelCall) bool { return match(c.Agent, c.DelegatedBy) })
+	h.AfterModelCall = scopeModel(h.AfterModelCall, func(c *ModelCall) bool { return match(c.Agent, c.DelegatedBy) })
+	h.BeforeToolCall = scopeTool(h.BeforeToolCall, func(t *ToolInvocation) bool { return match(t.Agent, t.DelegatedBy) })
+	h.AfterToolCall = scopeTool(h.AfterToolCall, func(t *ToolInvocation) bool { return match(t.Agent, t.DelegatedBy) })
 	return h
 }
 

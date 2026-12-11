@@ -169,6 +169,29 @@
 //	    },
 //	}
 //
+// # Execution hooks
+//
+// Hooks intercept every model and tool call the core makes: BeforeModelCall,
+// AfterModelCall, BeforeToolCall and AfterToolCall. A hook can observe the
+// call, edit it (ModelCall.Messages / Tools / Response / ToolResponse,
+// ToolInvocation.Input / Output) or block it by returning an error. Attach
+// hooks per crew with Crew.WithHooks or per context with ContextWithHooks
+// (context hooks are outer: they run first on before points and last on
+// after points).
+//
+// Hooks are fail-closed: any error, and any recovered panic, blocks. A
+// blocked tool call is reported to the model as
+// `Tool "<name>" blocked: <reason>` and the run continues (ToolTrace.Blocked
+// is set); a blocked model call fails with an error matching ErrBlocked.
+// Every block emits a hook_blocked event. Helpers: ForTools, ForAgents and
+// RequireApproval. Hooks may be called concurrently and must be
+// concurrency-safe. See docs/hooks.md and examples/hooks.
+//
+//	crew.WithHooks(crewai.RequireApproval([]string{"http_fetch"},
+//	    func(ctx context.Context, t *crewai.ToolInvocation) (bool, error) {
+//	        return askOperator(ctx, t.Tool, t.Input)
+//	    }))
+//
 // # Facts & provenance
 //
 // A Fact is data from a deterministic connector tool, never from the LLM.

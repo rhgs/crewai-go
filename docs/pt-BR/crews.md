@@ -299,7 +299,8 @@ callback em paralelo — DEVE ser concurrency-safe. Chunks carregam `Task` e
 
 Registre um `EventFunc` com `WithEvents` para registros de lifecycle só com
 metadados (`CrewEvent`): kickoff, task/stage/wave, `llm_call_*`,
-`react_iteration`, `structured_repair`, `loop_phase`, `guardrail_blocked`.
+`react_iteration`, `structured_repair`, `loop_phase`, `guardrail_blocked`,
+`hook_blocked` (veja [Hooks de execução](hooks.md#bloqueando)).
 Runs de Flow emitem `flow_started` / `flow_step_*` / `flow_completed` via
 `Flow.WithEvents` (mesmo tipo `CrewEvent`, só metadados).
 
@@ -307,7 +308,9 @@ Toda chamada ao modelo feita pela crew emite um par `llm_call_started` /
 `llm_call_completed`. `Attrs["purpose"]` diz qual é: `react`, `answer`,
 `tools` (tool calling nativo), `gather` / `structured` (saída estruturada),
 `plan` / `evaluate` / `rewrite` (loop agêntico) ou `manager` (delegação
-hierárquica); `Attrs["model"]` e as chaves de uso de tokens vêm junto.
+hierárquica); `Attrs["model"]` e as chaves de uso de tokens vêm junto. O
+mesmo valor é o `ModelCall.Purpose` dos [hooks de execução](hooks.md#purpose)
+(constantes `crewai.PurposeReact`, …).
 
 ```go
 crew.WithEvents(func(ev crewai.CrewEvent) {

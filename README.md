@@ -39,6 +39,7 @@
 - [Agentic loop](#agentic-loop)
 - [Structured output](#structured-output)
 - [Guardrails](#guardrails)
+- [Execution hooks](#execution-hooks)
 - [Facts & provenance](#facts--provenance)
 - [MCP](#mcp-model-context-protocol)
 - [Flows](#flows)
@@ -89,6 +90,7 @@
 - 📡 **Progress & warnings** — real-time `WithProgress` callbacks and per-task non-fatal warnings.
 - 🌊 **Streaming** — optional `StreamingLLM` + `Crew.WithStream` for final-answer token deltas (ReAct/native no-tools); Task/Agent demux on Async waves.
 - 🧮 **Token usage** — provider-reported tokens (input, output, cache, reasoning) per task, agent and crew on every call path, streaming included.
+- 🪝 **Execution hooks** — intercept every model and tool call to observe, edit or block it: tool approval, prompt redaction, response filters. Fail-closed.
 - 🔀 **Flows** — typed `Flow[S]` event-driven runner (`Start` / `Listen` / `Router`) that composes crews as steps without replacing Sequential/Hierarchical/Staged.
 - 📊 **Lifecycle events** — `WithEvents` / `CrewEvent` metadata telemetry (llm_call, react turns, repairs) alongside Progress.
 - ✅ **Testable** — mock LLM included; ~90% core coverage.
@@ -555,6 +557,33 @@ Task-level guardrails can also be set via `task.WithGuardrail(...)`. On
 failure, `Kickoff` returns `crewai.ErrBlockedByGuardrail` — the output is
 never partially returned. Details in [`docs/crews.md`](docs/crews.md).
 
+## Execution hooks
+
+Hooks intercept every model and tool call before and after it runs. They can
+observe, edit (messages, tool input, responses, tool output) or block. Unlike
+guardrails, they act before side effects happen.
+
+```go
+crew.WithHooks(
+    // Ask before any web request.
+    crewai.RequireApproval([]string{"http_fetch"}, func(ctx context.Context, t *crewai.ToolInvocation) (bool, error) {
+        return askOperator(ctx, t.Tool, t.Input)
+    }),
+    // Never let the model write files.
+    crewai.ForTools([]string{"write_file"}, crewai.Hooks{
+        BeforeToolCall: func(context.Context, *crewai.ToolInvocation) error {
+            return crewai.Block("writing files is disabled", "policy")
+        },
+    }),
+)
+```
+
+A blocked tool call is reported to the model (`Tool "write_file" blocked: …`)
+and the run continues; a blocked model call fails with `crewai.ErrBlocked`.
+Hooks are fail-closed: any error or panic blocks. Attach them per crew
+(`WithHooks`) or per context (`ContextWithHooks`). Details in
+[`docs/hooks.md`](docs/hooks.md).
+
 ## Facts & provenance
 
 A **Fact** is a piece of data produced by a deterministic connector tool, not
@@ -707,6 +736,7 @@ go run ./examples/custom_llm     # offline, no API key
 go run ./examples/flows_research # Flow[S] Start/Listen/Router (offline)
 go run ./examples/ollama         # local Ollama (or OLLAMA_CLOUD=1)
 go run ./examples/streaming     # WithStream deltas (offline mock)
+go run ./examples/hooks          # redact / block / approve hooks (offline mock)
 go run ./examples/async_tasks    # Task.Async waves (offline mock)
 go run ./examples/memory_file    # FileStore JSONL across Kickoffs
 go run ./examples/memory_embed   # AutoEmbed + cosine Query (mock)
@@ -740,6 +770,7 @@ go run ./examples/xai_oauth
 | Tasks | [EN](docs/tasks.md) | [PT](docs/pt-BR/tasks.md) |
 | Crews | [EN](docs/crews.md) | [PT](docs/pt-BR/crews.md) |
 | Tools | [EN](docs/tools.md) | [PT](docs/pt-BR/tools.md) |
+| Execution hooks | [EN](docs/hooks.md) | [PT](docs/pt-BR/hooks.md) |
 | Flows | [EN](docs/flows.md) | [PT](docs/pt-BR/flows.md) |
 | RAG pattern | [EN](docs/rag.md) | [PT](docs/pt-BR/rag.md) |
 | Declarative crews | [EN](docs/declarative.md) | [PT](docs/pt-BR/declarative.md) |
@@ -751,7 +782,19 @@ go run ./examples/xai_oauth
 | Plan / Roadmap | [EN](Plan/PLAN.md) | [PT](Plan/PLAN.pt-BR.md) |
 | Security policy | [EN](SECURITY.md) | [PT](SECURITY.pt-BR.md) |
 
-### What's new in v1.2.0
+### What's new in v1.3.0
+
+Additive release on the v1 contract. Requires Go 1.26+ (unchanged since v1.1.0).
+
+| Feature | Description | Docs (EN) | Docs (PT) |
+|---------|-------------|-----------|-----------|
+| **Execution hooks** | `Hooks` with `BeforeModelCall` / `AfterModelCall` / `BeforeToolCall` / `AfterToolCall` on every model and tool call. Observe, edit or block; fail-closed. Attach with `Crew.WithHooks` or `ContextWithHooks`. | [docs/hooks.md](docs/hooks.md) | [docs/pt-BR/hooks.md](docs/pt-BR/hooks.md) |
+| **Blocking** | `Block(reason, source)`, `*BlockedError`, `ErrBlocked`. Blocked tools are reported to the model and the run continues; `ToolTrace.Blocked`; `hook_blocked` event. | [docs/hooks.md](docs/hooks.md#blocking) | [docs/pt-BR/hooks.md](docs/pt-BR/hooks.md#bloqueando) |
+| **Helpers** | `ForTools`, `ForAgents`, `RequireApproval` (human-in-the-loop tool approval). | [docs/hooks.md](docs/hooks.md#helpers) | [docs/pt-BR/hooks.md](docs/pt-BR/hooks.md#helpers) |
+| **Events** | Every model call (structured output, agentic loop, manager included) now emits `llm_call_*` with a `purpose` attribute. | [docs/crews.md](docs/crews.md) | [docs/pt-BR/crews.md](docs/pt-BR/crews.md) |
+| **Example** | `examples/hooks` (offline). | [examples/](examples/) | [examples/](examples/) |
+
+#### Previously in v1.2.0
 
 Additive release on the v1 contract. Requires Go 1.26+ (unchanged since v1.1.0).
 
@@ -799,7 +842,7 @@ API freeze of the v0.9.0 surface. **v1.x is additive** — breaking changes requ
 
 **Also in v0.3.0**: native tool calling, web search, structured logging via `log/slog`, secret redaction.
 
-See the [CHANGELOG](CHANGELOG.md) for the full list of changes and the [v1.2.0 release](https://github.com/rhgs/crewai-go/releases/tag/v1.2.0) for details.
+See the [CHANGELOG](CHANGELOG.md) for the full list of changes and the [v1.3.0 release](https://github.com/rhgs/crewai-go/releases/tag/v1.3.0) for details.
 
 
 ## Tests
@@ -826,6 +869,7 @@ Tests are **hermetic**: they use the `mock` LLM and `httptest`, with no real net
 | `Process.hierarchical` | `crewai.Hierarchical`             |
 | `Process.staged`       | `crewai.Staged`                   |
 | `@tool` / `BaseTool`   | `crewai.NewTool` / `crewai.Tool`  |
+| `@before_tool_call` / `@on(...)` hooks | `crewai.Hooks` + `Crew.WithHooks` / `ContextWithHooks` |
 | `@start` / `@listen` / `@router` | `Flow[S].Start` / `Listen` / `Router` |
 | litellm                | `LLM` interface (openai/anthropic)|
 
@@ -885,7 +929,7 @@ These are documented contracts, not missing features. They do not block `v1.0.0`
 - **MCP** — servers are trusted; tool descriptions and results enter the model context. Use `FilterTools`, network allowlists, and least privilege.
 - **RAG / vector DB / OpenTelemetry** — not in core. RAG is a docs/example pattern.
 
-Shipped with the v1.0.0 freeze: **M5** `recall_memory` / `remember` (opt-in) and **A5** `Process=DAG` (alias of Sequential). Still deferred (after v1.2, if demanded): partial tool-call streaming, `unevaluated*`, xAI OAuth defaults — see [Plan/PLAN.deferred-backlog.md](Plan/PLAN.deferred-backlog.md).
+Shipped with the v1.0.0 freeze: **M5** `recall_memory` / `remember` (opt-in) and **A5** `Process=DAG` (alias of Sequential). Still deferred (after v1.3, if demanded): partial tool-call streaming, `unevaluated*`, xAI OAuth defaults — see [Plan/PLAN.deferred-backlog.md](Plan/PLAN.deferred-backlog.md).
 
 ## Contributing
 

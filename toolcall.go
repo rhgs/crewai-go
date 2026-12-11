@@ -279,8 +279,6 @@ func executeTaskWithTools(ctx context.Context, a *Agent, t *Task, contextText st
 				continue
 			}
 
-			log.InfoContext(ctx, "native tool call", "agent", a.Role, "tool", tc.Function.Name, "args", string(tc.Function.Arguments))
-
 			run := invokeTool(ctx, a, t, tool, ToolInvocation{
 				Tool:      tc.Function.Name,
 				CallID:    tc.ID,
@@ -288,17 +286,28 @@ func executeTaskWithTools(ctx context.Context, a *Agent, t *Task, contextText st
 				Iteration: i,
 				Input:     string(tc.Function.Arguments),
 			})
+			log.InfoContext(ctx, "native tool call", "agent", a.Role, "tool", tc.Function.Name, "args", run.Input, "blocked", run.Blocked)
+			if run.Abort != nil {
+				return "", traces, collectedFacts, fmt.Errorf("agent %q: tool %q: %w", a.Role, tc.Function.Name, run.Abort)
+			}
 			trace.Duration = time.Since(start)
 			trace.Failed = run.Failed
 			trace.Blocked = run.Blocked
 			trace.Output = run.Output
+			// Record the arguments the tool ran with, after any hook edit,
+			// so a redacting hook also redacts the trace.
+			if run.Input != string(tc.Function.Arguments) && json.Valid([]byte(run.Input)) {
+				trace.Args = json.RawMessage(run.Input)
+			}
 			collectedFacts = dedupFacts(collectedFacts, run.Facts)
-			emitProgress(ctx, Progress{
-				Agent:    a.Role,
-				Event:    "tool_invoked",
-				Tool:     tc.Function.Name,
-				Duration: trace.Duration,
-			})
+			if !run.Blocked {
+				emitProgress(ctx, Progress{
+					Agent:    a.Role,
+					Event:    "tool_invoked",
+					Tool:     tc.Function.Name,
+					Duration: trace.Duration,
+				})
+			}
 			traces = append(traces, trace)
 
 			messages = append(messages, Message{

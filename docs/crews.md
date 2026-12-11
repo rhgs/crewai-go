@@ -297,7 +297,8 @@ Panics are recovered. See [llms.md](llms.md#streaming).
 
 Register an `EventFunc` with `WithEvents` for exportable metadata-only
 lifecycle records (`CrewEvent`): kickoff, task/stage/wave, `llm_call_*`,
-`react_iteration`, `structured_repair`, `loop_phase`, `guardrail_blocked`.
+`react_iteration`, `structured_repair`, `loop_phase`, `guardrail_blocked`,
+`hook_blocked` (see [Execution hooks](hooks.md#blocking)).
 Flow runs emit `flow_started` / `flow_step_*` / `flow_completed` via
 `Flow.WithEvents` (same `CrewEvent` type, metadata-only).
 
@@ -305,7 +306,9 @@ Every model call the crew makes emits one `llm_call_started` /
 `llm_call_completed` pair. `Attrs["purpose"]` says which: `react`, `answer`,
 `tools` (native tool calling), `gather` / `structured` (structured output),
 `plan` / `evaluate` / `rewrite` (agentic loop) or `manager` (hierarchical
-delegation); `Attrs["model"]` and the token usage keys come with it.
+delegation); `Attrs["model"]` and the token usage keys come with it. The
+same value is `ModelCall.Purpose` in [execution hooks](hooks.md#purpose)
+(constants `crewai.PurposeReact`, …).
 
 ```go
 crew.WithEvents(func(ev crewai.CrewEvent) {

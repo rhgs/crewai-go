@@ -54,7 +54,7 @@ if ! command -v govulncheck >/dev/null 2>&1; then
     PATH="$(go env GOPATH)/bin:$PATH"
 fi
 
-VULN_TOOLCHAIN=go1.26.11
+VULN_TOOLCHAIN=go1.26.12
 
 if ! GOTOOLCHAIN=$VULN_TOOLCHAIN go version >/dev/null 2>&1; then
     echo "Error: toolchain $VULN_TOOLCHAIN is not available (offline?)."

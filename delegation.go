@@ -3,6 +3,7 @@ package crewai
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"strings"
 )
@@ -183,6 +184,12 @@ func (d *delegationTool) Call(ctx context.Context, input string) (string, error)
 
 	out, err := target.Execute(nctx, sub)
 	if err != nil {
+		if errors.Is(err, ErrBlocked) {
+			// A hook blocked the coworker: fail closed. invokeTool aborts
+			// the delegating agent with this error and the reason never
+			// reaches its model (D-H5).
+			return "", err
+		}
 		return fmt.Sprintf("Error: coworker %q failed: %v", target.Role, err), nil
 	}
 	out = strings.TrimSpace(out)
