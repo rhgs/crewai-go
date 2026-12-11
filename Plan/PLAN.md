@@ -360,6 +360,7 @@ unless explicitly accepted).
 | Shipped (memory-async P3) | **A5** `Process=DAG` alias | `const DAG = Sequential` + `WithAsyncAll` (D-A7) |
 | P1 (v1.2.0) | **Token usage accounting** | **Shipped in v1.2.0** (PRs #61–#63): [`PLAN.usage.md`](PLAN.usage.md) — `ReportUsage` context channel, totals on `TaskOutput` / `CrewOutput`, D-U1–D-U10 |
 | P1 (v1.3.0) | **Execution hooks** | **Shipped in v1.3.0** (PRs #66–#70): [`PLAN.hooks.md`](PLAN.hooks.md) — before/after model and tool call, fail-closed blocking, `RequireApproval`, D-H1–D-H12 |
+| P1 (v1.4.0) | **Flow persistence and pause/resume** | **Proposed** (2026-12-11): [`PLAN.persistence.md`](PLAN.persistence.md) — checkpoints at barriers, `Resume`, `Pause` / `PausingApproval` for long approvals, D-P1–D-P12 to confirm |
 
 ## 7. Open decisions
 
