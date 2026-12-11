@@ -579,7 +579,8 @@ crew.WithHooks(
 ```
 
 A blocked tool call is reported to the model (`Tool "write_file" blocked: …`)
-and the run continues; a blocked model call fails with `crewai.ErrBlocked`.
+and the run continues; a blocked model call, or a block inside a delegated
+coworker, fails the Kickoff with `crewai.ErrBlocked`.
 Hooks are fail-closed: any error or panic blocks. Attach them per crew
 (`WithHooks`) or per context (`ContextWithHooks`). Details in
 [`docs/hooks.md`](docs/hooks.md).
@@ -789,8 +790,8 @@ Additive release on the v1 contract. Requires Go 1.26+ (unchanged since v1.1.0).
 | Feature | Description | Docs (EN) | Docs (PT) |
 |---------|-------------|-----------|-----------|
 | **Execution hooks** | `Hooks` with `BeforeModelCall` / `AfterModelCall` / `BeforeToolCall` / `AfterToolCall` on every model and tool call. Observe, edit or block; fail-closed. Attach with `Crew.WithHooks` or `ContextWithHooks`. | [docs/hooks.md](docs/hooks.md) | [docs/pt-BR/hooks.md](docs/pt-BR/hooks.md) |
-| **Blocking** | `Block(reason, source)`, `*BlockedError`, `ErrBlocked`. Blocked tools are reported to the model and the run continues; `ToolTrace.Blocked`; `hook_blocked` event. | [docs/hooks.md](docs/hooks.md#blocking) | [docs/pt-BR/hooks.md](docs/pt-BR/hooks.md#bloqueando) |
-| **Helpers** | `ForTools`, `ForAgents`, `RequireApproval` (human-in-the-loop tool approval). | [docs/hooks.md](docs/hooks.md#helpers) | [docs/pt-BR/hooks.md](docs/pt-BR/hooks.md#helpers) |
+| **Blocking** | `Block(reason, source)`, `*BlockedError`, `ErrBlocked`. Blocked tools are reported to the model and the run continues; a blocked model call, manager call or delegated coworker fails the Kickoff. `ToolTrace.Blocked`; `hook_blocked` event. | [docs/hooks.md](docs/hooks.md#blocking) | [docs/pt-BR/hooks.md](docs/pt-BR/hooks.md#bloqueando) |
+| **Helpers** | `ForTools`, `ForAgents` (also matches calls made on an agent's behalf through delegation, `DelegatedBy`), `RequireApproval` (human-in-the-loop tool approval). | [docs/hooks.md](docs/hooks.md#helpers) | [docs/pt-BR/hooks.md](docs/pt-BR/hooks.md#helpers) |
 | **Events** | Every model call (structured output, agentic loop, manager included) now emits `llm_call_*` with a `purpose` attribute. | [docs/crews.md](docs/crews.md) | [docs/pt-BR/crews.md](docs/pt-BR/crews.md) |
 | **Example** | `examples/hooks` (offline). | [examples/](examples/) | [examples/](examples/) |
 
@@ -813,7 +814,7 @@ Additive release on the v1 contract. **Requires Go 1.26+** (Go 1.24/1.25 are pas
 |---------|-------------|-----------|-----------|
 | **OrcaRouter provider** | `llm/orcarouter`: OpenAI-compatible gateway with `orcarouter/auto` routing, fallback chains (`WithFallbackModels`) and session affinity (`WithSessionID`). Tool calling, streaming and web search work unchanged. | [docs/llms.md](docs/llms.md#orcarouter-gateway) | [docs/pt-BR/llms.md](docs/pt-BR/llms.md#orcarouter-gateway) |
 | **Gateway hooks** | `llm/openai`: `WithHeader` / `WithHeaders` / `WithExtraBody` for any OpenAI-compatible gateway. `Authorization` and `Content-Type` stay protected. | [docs/llms.md](docs/llms.md#gateway-hooks) | [docs/pt-BR/llms.md](docs/pt-BR/llms.md#hooks-de-gateway) |
-| **Supported Go** | `go 1.26` minimum, toolchain `go1.26.11` (`govulncheck` clean); CI on 1.26.x and 1.27.x. | [CHANGELOG](CHANGELOG.md) | [CHANGELOG](CHANGELOG.pt-BR.md) |
+| **Supported Go** | `go 1.26` minimum, toolchain `go1.26.12` (`govulncheck` clean); CI on 1.26.x and 1.27.x. The toolchain line does not apply to modules that import crewai-go: build them with Go 1.26.12+ or 1.27.x. | [CHANGELOG](CHANGELOG.md) | [CHANGELOG](CHANGELOG.pt-BR.md) |
 | **Example** | `examples/orcarouter`. | [examples/](examples/) | [examples/](examples/) |
 
 #### Previously in v1.0.0

@@ -7,7 +7,7 @@ Show HN: crewai-go – idiomatic Go port of CrewAI, zero dependencies
 
 Hi HN,
 
-I just shipped **v1.2.0** of **crewai-go**, an idiomatic Go port of
+I just shipped **v1.3.0** of **crewai-go**, an idiomatic Go port of
 [CrewAI](https://github.com/crewAIInc/crewAI) (Python). It lets you build
 teams of agents that collaborate via LLMs to complete tasks.
 
@@ -23,9 +23,13 @@ What it does today:
   waves** (independent tasks overlap; results fold in declaration order).
 - **ReAct** loop by default, opt-in provider-native tool calling (OpenAI,
   Anthropic, Ollama, xAI, OrcaRouter); **MCP** servers as tools.
-- **Token usage** (new in v1.2.0): input, output, cache and reasoning
-  tokens per task, agent and crew, as reported by the provider, on every
-  call path including streaming.
+- **Execution hooks** (new in v1.3.0): before/after every model and tool
+  call — observe, redact, filter tools or block. Fail-closed (an error or
+  panic in a hook blocks), and `RequireApproval` gives human-in-the-loop
+  tool approval in a few lines.
+- **Token usage** (v1.2.0): input, output, cache and reasoning tokens per
+  task, agent and crew, as reported by the provider, on every call path
+  including streaming.
 - Typed **`Flow[S]`** runner, **streaming**, lifecycle **events**, JSONL
   **trace export**.
 - **Agentic loop** (opt-in Plan–Execute–Evaluate–Refine) with an
@@ -41,7 +45,7 @@ It ships with a **mock LLM** so many examples run offline; CI runs `-race`
 on Go 1.26 and 1.27, with ~94% coverage and a hard 90% gate.
 
 Repo: https://github.com/rhgs/crewai-go
-v1.2.0 release notes: https://github.com/rhgs/crewai-go/releases/tag/v1.2.0
+v1.3.0 release notes: https://github.com/rhgs/crewai-go/releases/tag/v1.3.0
 
 Happy to answer technical questions about the port, the trade-offs vs.
 the Python original, or the multi-agent design.
