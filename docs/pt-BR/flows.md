@@ -87,8 +87,13 @@ res, err = f.Resume(ctx, res.RunID)
   responsabilidade do app.
 - **Fail-closed:** se um checkpoint não pode ser salvo, a execução falha
   com um erro que casa com `ErrFlowStore`, mesmo com
-  `WithFlowContinueOnError`. Um estado que não pode ser codificado faz a
-  execução falhar antes de qualquer passo rodar.
+  `WithFlowContinueOnError`; um erro de passo ou de ctx da mesma execução
+  vai junto, então `errors.Is` ainda acha os dois. Um estado que não pode
+  ser codificado faz a execução falhar antes de qualquer passo rodar. Os
+  salvamentos ignoram o cancelamento do ctx da execução, para que uma
+  execução interrompida ainda registre onde parou, mas cada salvamento
+  tem o limite de `FlowSaveTimeout` (30 s): um store que trava não impede
+  o `Run` ou o `Resume` de voltar.
 
 ### Codificação do estado
 
@@ -126,6 +131,10 @@ Detalhes do `FileFlowStore`:
 - Diretórios novos são criados com 0700 e arquivos com 0600; um diretório
   existente mantém o modo dele. Os run IDs são limitados a
   `[A-Za-z0-9_-]`.
+- Arquivos temporários deixados por um escritor que morreu antes de
+  publicar são apagados pelo próximo salvamento quando têm mais de uma
+  hora.
+- As mensagens de erro mostram caminhos relativos ao diretório do store.
 - `WithFlowKeep(n)` mantém os últimos `n` checkpoints de cada execução.
   `WithFlowMaxCheckpointBytes(n)` (padrão 8 MiB) limita um checkpoint, ao
   salvar e antes de decodificar ao carregar.

@@ -52,6 +52,18 @@ the Python original, or the multi-agent design.
 
 ---
 
+## v1.4.0 — use when released
+
+Replace the "I just shipped" version and add, above the hooks bullet:
+
+- **Durable flows** (new in v1.4.0): a typed `Flow[S]` saves a checkpoint
+  at every barrier and `Resume` continues it after a crash, a deploy or a
+  cancellation, in another process if needed. Stdlib-only file store (one
+  file per checkpoint, atomic, safe across processes) or bring your own
+  `FlowStore`.
+
+---
+
 ## Posting tips
 
 1. Submit to **Show HN** at https://news.ycombinator.com/show

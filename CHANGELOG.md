@@ -18,7 +18,8 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   checkpoint: finished steps are not run again, failed/skipped/interrupted
   ones are. Refuses a changed step graph (`ErrFlowMismatch`), a finished
   run (`ErrFlowCompleted`) and a missing store (`ErrFlowNoStore`). A
-  checkpoint that cannot be saved fails the run (`ErrFlowStore`).
+  checkpoint that cannot be saved fails the run (`ErrFlowStore`); each
+  save is bounded by `FlowSaveTimeout` (30 s).
   `FlowResult.RunID` / `Seq`; events `flow_checkpointed`, `flow_resumed`.
 - **Flow stores**: `FlowStore` interface (`Save` with an optimistic seq
   check → `ErrFlowConflict`, `Load`, paged `History`),

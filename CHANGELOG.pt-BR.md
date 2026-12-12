@@ -19,7 +19,8 @@ segue o [Versionamento Semantico](https://semver.org/lang/pt-BR/).
   pulados ou interrompidos, sim. Recusa grafo de passos alterado
   (`ErrFlowMismatch`), execução concluída (`ErrFlowCompleted`) e falta de
   store (`ErrFlowNoStore`). Um checkpoint que não pode ser salvo faz a
-  execução falhar (`ErrFlowStore`). `FlowResult.RunID` / `Seq`; eventos
+  execução falhar (`ErrFlowStore`); cada salvamento tem o limite de
+  `FlowSaveTimeout` (30 s). `FlowResult.RunID` / `Seq`; eventos
   `flow_checkpointed`, `flow_resumed`.
 - **Stores de Flow**: interface `FlowStore` (`Save` com checagem otimista
   de seq → `ErrFlowConflict`, `Load`, `History` paginado),

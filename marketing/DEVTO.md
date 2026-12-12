@@ -133,6 +133,24 @@ ReAct, native tools, structured output, the manager, delegation, memory
 and MCP tools — and `ForAgents` also catches calls an agent makes through
 a coworker it delegated to.
 
+<!-- v1.4.0 — use when released: insert this section above the hooks one. -->
+<!--
+### Surviving crashes and deploys (new in v1.4.0)
+
+A `Flow[S]` can checkpoint its state at every barrier and resume later,
+in the same or another process:
+
+```go
+store, _ := crewai.OpenFileFlowStore("/var/lib/myapp/flows")
+res, err := flow.WithStore(store).Run(ctx, State{})
+res, err = flow.Resume(ctx, res.RunID) // after a restart
+```
+
+Finished steps do not run again. The file store writes one JSON file per
+checkpoint and publishes it with a hard link, so readers never see a
+partial file and two processes cannot both save the same checkpoint.
+-->
+
 ### Knowing what it costs (v1.2.0)
 
 Every result carries the tokens the provider billed, so you can budget per

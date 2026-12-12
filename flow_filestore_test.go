@@ -12,6 +12,7 @@ import (
 	"sync"
 	"sync/atomic"
 	"testing"
+	"time"
 )
 
 func fileCP(runID string, seq int) FlowCheckpoint {
@@ -340,4 +341,88 @@ func FuzzFileFlowStoreLoad(f *testing.F) {
 			t.Fatalf("accepted foreign checkpoint %+v", cp)
 		}
 	})
+}
+
+func TestFileFlowStore_RemovesStaleTemps(t *testing.T) {
+	s := openTestFlowStore(t)
+	ctx := context.Background()
+	if err := s.Save(ctx, fileCP("r1", 1)); err != nil {
+		t.Fatal(err)
+	}
+	dir := filepath.Join(s.Root(), "r1")
+	stale := filepath.Join(dir, ".tmp-stale")
+	fresh := filepath.Join(dir, ".tmp-fresh")
+	_ = os.WriteFile(stale, []byte("old state"), 0o600)
+	_ = os.WriteFile(fresh, []byte("in progress"), 0o600)
+	old := time.Now().Add(-2 * staleTempAge)
+	if err := os.Chtimes(stale, old, old); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.Save(ctx, fileCP("r1", 2)); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := os.Stat(stale); !errors.Is(err, fs.ErrNotExist) {
+		t.Fatalf("stale temp kept: %v", err)
+	}
+	if _, err := os.Stat(fresh); err != nil {
+		t.Fatalf("fresh temp removed: %v", err)
+	}
+}
+
+func TestFileFlowStore_ErrorsHideRoot(t *testing.T) {
+	s := openTestFlowStore(t)
+	_ = os.WriteFile(filepath.Join(s.Root(), "clash"), []byte("x"), 0o600)
+	for _, err := range []error{
+		s.Save(context.Background(), fileCP("clash", 1)),
+		func() error { _, err := s.Load(context.Background(), "clash", 0); return err }(),
+	} {
+		if err == nil || strings.Contains(err.Error(), s.Root()) {
+			t.Fatalf("error reveals the root: %v", err)
+		}
+	}
+	if got := s.rel("/elsewhere/file"); got != "file" {
+		t.Fatalf("rel outside root: %q", got)
+	}
+	le := s.fsErr("x", &os.LinkError{Op: "link", Old: filepath.Join(s.Root(), "a"), New: filepath.Join(s.Root(), "b"), Err: fs.ErrExist})
+	if strings.Contains(le.Error(), s.Root()) || !errors.Is(le, fs.ErrExist) {
+		t.Fatalf("link error: %v", le)
+	}
+}
+
+func TestFileFlowStore_LoadRefusesSymlink(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("symlinks need privileges on Windows")
+	}
+	s := openTestFlowStore(t)
+	ctx := context.Background()
+	if err := s.Save(ctx, fileCP("r1", 1)); err != nil {
+		t.Fatal(err)
+	}
+	dir := filepath.Join(s.Root(), "r1")
+	if err := os.Symlink(filepath.Join(dir, flowCheckpointName(1)), filepath.Join(dir, flowCheckpointName(5))); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.Load(ctx, "r1", 5); !errors.Is(err, ErrFlowStore) || errors.Is(err, ErrFlowNotFound) {
+		t.Fatalf("symlink load: %v", err)
+	}
+	if cp, err := s.Load(ctx, "r1", 0); err != nil || cp.Seq != 1 {
+		t.Fatalf("latest ignores the symlink: %v %+v", err, cp)
+	}
+}
+
+// The name of the next checkpoint is taken by something the listing does
+// not count (here a directory): the hard link fails and Save reports a
+// conflict instead of overwriting.
+func TestFileFlowStore_LinkConflict(t *testing.T) {
+	s := openTestFlowStore(t)
+	ctx := context.Background()
+	if err := s.Save(ctx, fileCP("r1", 1)); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Mkdir(filepath.Join(s.Root(), "r1", flowCheckpointName(2)), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.Save(ctx, fileCP("r1", 2)); !errors.Is(err, ErrFlowConflict) {
+		t.Fatalf("%v", err)
+	}
 }

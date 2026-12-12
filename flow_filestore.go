@@ -13,6 +13,7 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+	"time"
 )
 
 // FileFlowStore is a stdlib-only FlowStore on the local file system.
@@ -79,7 +80,7 @@ func OpenFileFlowStore(dir string, opts ...FileFlowStoreOption) (*FileFlowStore,
 		return nil, errFlowStore("root", err)
 	}
 	if err := os.MkdirAll(abs, 0o700); err != nil {
-		return nil, errFlowStore("root", err)
+		return nil, errFlowStore("root", err) // the caller chose this path
 	}
 	s := &FileFlowStore{root: abs, maxBytes: DefaultMaxFlowCheckpointBytes}
 	for _, o := range opts {
@@ -116,6 +117,28 @@ func parseFlowCheckpointName(name string) (int, bool) {
 	return seq, true
 }
 
+// fsErr wraps an I/O error in ErrFlowStore with paths made relative to
+// the root, so errors and flow_completed events do not reveal where the
+// store lives.
+func (s *FileFlowStore) fsErr(op string, err error) error {
+	var pe *fs.PathError
+	var le *os.LinkError
+	switch {
+	case errors.As(err, &pe):
+		err = &fs.PathError{Op: pe.Op, Path: s.rel(pe.Path), Err: pe.Err}
+	case errors.As(err, &le):
+		err = &os.LinkError{Op: le.Op, Old: s.rel(le.Old), New: s.rel(le.New), Err: le.Err}
+	}
+	return errFlowStore(op, err)
+}
+
+func (s *FileFlowStore) rel(path string) string {
+	if r, err := filepath.Rel(s.root, path); err == nil && !strings.HasPrefix(r, "..") {
+		return r
+	}
+	return filepath.Base(path)
+}
+
 func (s *FileFlowStore) runDir(runID string) (string, error) {
 	if err := validFlowRunID(runID); err != nil {
 		return "", err
@@ -131,7 +154,7 @@ func (s *FileFlowStore) seqs(dir string) ([]int, error) {
 		return nil, nil
 	}
 	if err != nil {
-		return nil, errFlowStore("list", err)
+		return nil, s.fsErr("list", err)
 	}
 	var out []int
 	for _, e := range entries {
@@ -169,7 +192,7 @@ func (s *FileFlowStore) Save(ctx context.Context, cp FlowCheckpoint) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if err := os.MkdirAll(dir, 0o700); err != nil {
-		return errFlowStore("mkdir", err)
+		return s.fsErr("mkdir", err)
 	}
 	seqs, err := s.seqs(dir)
 	if err != nil {
@@ -186,11 +209,12 @@ func (s *FileFlowStore) Save(ctx context.Context, cp FlowCheckpoint) error {
 		if errors.Is(err, fs.ErrExist) {
 			return fmt.Errorf("%w: run %s: seq %d saved by another writer", ErrFlowConflict, cp.RunID, cp.Seq)
 		}
-		return errFlowStore("write", err)
+		return s.fsErr("write", err)
 	}
 	if s.keep > 0 {
 		s.prune(dir, append(seqs, cp.Seq))
 	}
+	removeStaleTemps(dir)
 	return nil
 }
 
@@ -236,6 +260,29 @@ func syncDir(dir string) {
 	_ = d.Close()
 }
 
+// staleTempAge is how old a leftover temporary file must be before Save
+// removes it. Younger ones may belong to a writer that is still running.
+const staleTempAge = time.Hour
+
+// removeStaleTemps deletes temporary files left by writers that died
+// between writing and publishing. They hold a full checkpoint, so they
+// must not stay on disk forever. Errors are ignored.
+func removeStaleTemps(dir string) {
+	entries, err := os.ReadDir(dir)
+	if err != nil {
+		return
+	}
+	cutoff := time.Now().Add(-staleTempAge)
+	for _, e := range entries {
+		if !e.Type().IsRegular() || !strings.HasPrefix(e.Name(), ".tmp-") {
+			continue
+		}
+		if info, err := e.Info(); err == nil && info.ModTime().Before(cutoff) {
+			_ = os.Remove(filepath.Join(dir, e.Name()))
+		}
+	}
+}
+
 // prune deletes all but the last s.keep checkpoints. Failures are ignored:
 // a leftover old checkpoint is harmless.
 func (s *FileFlowStore) prune(dir string, seqs []int) {
@@ -250,17 +297,26 @@ func (s *FileFlowStore) prune(dir string, seqs []int) {
 // read loads and decodes one checkpoint file, refusing oversize files
 // before decoding them.
 func (s *FileFlowStore) read(dir, runID string, seq int) (FlowCheckpoint, error) {
-	f, err := os.Open(filepath.Join(dir, flowCheckpointName(seq)))
+	path := filepath.Join(dir, flowCheckpointName(seq))
+	fi, err := os.Lstat(path)
 	if errors.Is(err, fs.ErrNotExist) {
 		return FlowCheckpoint{}, fmt.Errorf("%w: run %s seq %d", ErrFlowNotFound, runID, seq)
 	}
 	if err != nil {
-		return FlowCheckpoint{}, errFlowStore("open", err)
+		return FlowCheckpoint{}, s.fsErr("stat", err)
+	}
+	if !fi.Mode().IsRegular() {
+		// Listing ignores anything but regular files; Load does the same.
+		return FlowCheckpoint{}, fmt.Errorf("%w: run %s seq %d is not a regular file", ErrFlowStore, runID, seq)
+	}
+	f, err := os.Open(path)
+	if err != nil {
+		return FlowCheckpoint{}, s.fsErr("open", err)
 	}
 	defer func() { _ = f.Close() }()
 	data, err := io.ReadAll(io.LimitReader(f, int64(s.maxBytes)+1))
 	if err != nil {
-		return FlowCheckpoint{}, errFlowStore("read", err)
+		return FlowCheckpoint{}, s.fsErr("read", err)
 	}
 	if len(data) > s.maxBytes {
 		return FlowCheckpoint{}, fmt.Errorf("%w: run %s seq %d exceeds %d bytes", ErrFlowStore, runID, seq, s.maxBytes)

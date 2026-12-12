@@ -216,6 +216,10 @@ func PausingApproval(reason func(t *ToolInvocation) string) ApproveFunc
 | **D-P11** | Falha do store | Faz a execução falhar (`ErrFlowStore`) | Registrar e continuar (deixa de ser durável em silêncio) |
 | **D-P12** | API de histórico | `Load(runID, seq)` + `History(runID, after, limit)`, só leitura; prune `WithFlowKeep(n)` no store em arquivo | API de consulta completa (filtros por status/tempo) — depois |
 
+### 9.1 Correções da revisão (2026-12-12, PR #74)
+
+Uma revisão de código e segurança dos PRs #73/#74 antes do PR 3 trouxe: cada salvamento com limite de `FlowSaveTimeout` (30 s), ainda ignorando o cancelamento da execução; erro de passo/ctx somado a um erro final do store; arquivos `.tmp-*` antigos (checkpoints completos) apagados depois de uma hora; caminhos relativos à raiz nos erros do store; `Load` recusando o que não é arquivo regular, como a listagem já fazia; impressão digital do grafo com prefixo de tamanho; testes de retomadas concorrentes da mesma execução (`ErrFlowConflict`, pelo menos uma vez) e do conflito do hard link dentro do `Save`.
+
 ---
 
 ## 10. Plano de documentação

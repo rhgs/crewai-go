@@ -84,8 +84,13 @@ res, err = f.Resume(ctx, res.RunID)
   order) and `ErrFlowCompleted` for a finished run. Changing what a step
   *does* is allowed; migrating old state is up to the app.
 - **Fail-closed:** if a checkpoint cannot be saved, the run fails with an
-  error matching `ErrFlowStore`, even with `WithFlowContinueOnError`. A
-  state that cannot be encoded fails the run before any step runs.
+  error matching `ErrFlowStore`, even with `WithFlowContinueOnError`; a
+  step or ctx error from the same run is joined to it, so `errors.Is`
+  still finds both. A state that cannot be encoded fails the run before
+  any step runs. Saves ignore the run's ctx cancellation, so an
+  interrupted run still records where it stopped, but each save is bounded
+  by `FlowSaveTimeout` (30 s): a store that hangs cannot keep `Run` or
+  `Resume` from returning.
 
 ### State encoding
 
@@ -120,6 +125,9 @@ or record the side effect in `S` and skip it when it is already there.
   the same checkpoint. The file system must support hard links.
 - New directories are created 0700 and files 0600; an existing directory
   keeps its mode. Run IDs are limited to `[A-Za-z0-9_-]`.
+- Temporary files left by a writer that died before publishing are
+  removed by the next save once they are an hour old.
+- Error messages show paths relative to the store directory.
 - `WithFlowKeep(n)` keeps the last `n` checkpoints of each run.
   `WithFlowMaxCheckpointBytes(n)` (default 8 MiB) caps one checkpoint, on
   save and before decoding on load.

@@ -76,6 +76,27 @@ PRs welcome — CONTRIBUTING is bilingual too.
 
 ---
 
+## v1.4.0 — use when released
+
+**Title:** crewai-go v1.4.0: idiomatic Go port of CrewAI — zero deps, now with durable flows
+
+New in v1.4.0 — checkpoints and resume for `Flow[S]`:
+
+```go
+store, _ := crewai.OpenFileFlowStore("/var/lib/myapp/flows")
+res, err := flow.WithStore(store).Run(ctx, State{})
+// after a crash or deploy, in a new process:
+res, err = flow.Resume(ctx, res.RunID)
+```
+
+The state is checkpointed as JSON at every barrier, finished steps are not
+run again, and the file store publishes each checkpoint with a hard link,
+so two processes resuming the same run get `ErrFlowConflict` instead of
+interleaving. Stdlib only; plug in SQL/Redis through the `FlowStore`
+interface.
+
+---
+
 ## Posting tips
 
 1. Submit at https://www.reddit.com/r/golang/submit
