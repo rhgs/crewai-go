@@ -2,8 +2,8 @@
 
 > **Idiomas:** [English](PLAN.persistence.md) · **Português** (atual)
 
-> **Status:** **Proposto** (2026-12-11) — alvo **v1.4.0**. Ainda sem código.
-> **Decisões:** D-P1–D-P12 **propostas** (§9) — confirmar antes do PR 1.
+> **Status:** **Planejado** — alvo **v1.4.0**; decisões confirmadas em 2026-12-12, implementação começando pelo PR 1.
+> **Decisões:** D-P1–D-P12 **confirmadas** (2026-12-12, §9).
 > **Relacionados:** `flow.go` (`Flow[S]`, ondas e barreiras), `filestore.go` (store JSONL, 0600/0700, lock), `internal/pathjail` (jail de diretório), `hooks.go` (`RequireApproval`, `ApproveFunc`, fail-closed), `invoke.go` (`toolRun.Abort`, como um erro interrompe um Kickoff), `usage.go` (`UsageCollector`), `event.go` (`KickoffID`, eventos).
 > **Referência upstream:** CrewAI Python 1.15.46–1.15.51 (lido em 2026-12-11): `Flow.install_persistence` (backend ligado depois), pausa para aprovação antes de tools listadas (exige armazenamento persistente do flow), "approval stand-in" com motivo ao retomar, histórico de estado paginado e só leitura em SQLite, busca de estado histórico por id de linha, retenção com prune de checkpoints.
 > **Restrições:** zero dependências externas (nada de driver SQLite no núcleo); **a v1.x é aditiva** — nenhuma mudança em `Flow`, `FlowStep`, `FlowRouter`, `LLM`, `Tool` ou qualquer assinatura exportada. Gates de qualidade: cobertura ≥ 90% nos pacotes tocados, sem race, docs EN + pt-BR, CHANGELOG.
@@ -199,7 +199,7 @@ func PausingApproval(reason func(t *ToolInvocation) string) ApproveFunc
 
 ---
 
-## 9. Decisões (propostas — confirmar antes do PR 1)
+## 9. Decisões (confirmadas em 2026-12-12)
 
 | ID | Decisão | Proposta | Alternativas |
 |---|---|---|---|
