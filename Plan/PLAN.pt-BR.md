@@ -123,7 +123,7 @@ crewai (raiz)          Agent, Task, Crew, Process, Tool, Memory/MemoryStore/Memo
 | Dependências externas | 0 (stdlib) |
 | Cobertura — núcleo (`crewai`) | ~94% |
 | Cobertura — `mcp` / `tools` / `llm/*` / `internal/pathjail` | todos ≥ 90% |
-| Exemplos executáveis | 30 (+ espelhos pt-BR): +hooks |
+| Exemplos executáveis | 31 (+ espelhos pt-BR): +flow_resume |
 | Documentação | README + guias bilíngues + MCP + SECURITY + flows/rag/declarative/training/hooks |
 | CI | GitHub Actions (`gofmt`, `vet`, `test -race`, cobertura ≥ 90%) em Go 1.26.x + 1.27.x + CodeQL |
 
@@ -351,7 +351,7 @@ race-clean, docs EN+PT, sem novas deps no core salvo aceite explícito).
 | Entregue (memory-async P3) | **A5** alias `Process=DAG` | `const DAG = Sequential` + `WithAsyncAll` (D-A7) |
 | P1 (v1.2.0) | **Contabilização de uso de tokens** | **Entregue na v1.2.0** (PRs #61–#63): [`PLAN.usage.pt-BR.md`](PLAN.usage.pt-BR.md) — canal `ReportUsage` via context, totais em `TaskOutput` / `CrewOutput`, D-U1–D-U10 |
 | P1 (v1.3.0) | **Hooks de execução** | **Entregue na v1.3.0** (PRs #66–#70): [`PLAN.hooks.pt-BR.md`](PLAN.hooks.pt-BR.md) — antes/depois da chamada ao modelo e à tool, bloqueio fail-closed, `RequireApproval`, D-H1–D-H12 |
-| P1 (v1.4.0) | **Persistência de Flow e pausa/retomada** | **Planejado**, decisões confirmadas em 2026-12-12: [`PLAN.persistence.pt-BR.md`](PLAN.persistence.pt-BR.md) — checkpoints nas barreiras, `Resume`, `Pause` / `PausingApproval` para aprovações demoradas, D-P1–D-P12 |
+| P1 (v1.4.0) | **Persistência de Flow e pausa/retomada** | **Em andamento** (PR 1 #73 mergeado, PR 2 #74), decisões confirmadas em 2026-12-12: [`PLAN.persistence.pt-BR.md`](PLAN.persistence.pt-BR.md) — checkpoints nas barreiras, `Resume`, `Pause` / `PausingApproval` para aprovações demoradas, D-P1–D-P12 |
 
 ## 7. Decisões em aberto
 

@@ -26,6 +26,7 @@ Each subfolder is a standalone executable program.
 | `tools_files`   | `FileRead`/`FileWrite` directory jail (offline)    | ❌ No                   |
 | `rag_file`      | RAG pattern: FileStore + embedder as a Tool (offline) | ❌ No                |
 | `flows_research`| `Flow[S]` Start/Listen/Router (offline)            | ❌ No                   |
+| `flow_resume`   | Flow checkpoints on disk, stop halfway, `Resume` from a new process (offline) | ❌ No |
 | `declarative`   | `LoadCrewFile` JSON-subset + Build (offline)       | ❌ No                   |
 | `trace_export`  | `TraceRecorder` JSONL metadata-only (offline)      | ❌ No                   |
 | `native_tools`  | Provider-native function calling (`ToolModeNative`, mock) | ❌ No            |
@@ -43,6 +44,7 @@ Each subfolder is a standalone executable program.
 # Without an API key (offline):
 go run ./examples/custom_llm
 go run ./examples/flows_research  # Flow[S] Start/Listen/Router
+go run ./examples/flow_resume     # FileFlowStore + Resume; FLOW_DIR optional
 go run ./examples/declarative     # LoadCrewFile JSON-subset
 go run ./examples/trace_export    # TraceRecorder JSONL
 go run ./examples/events          # WithEvents JSONL

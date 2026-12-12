@@ -19,7 +19,7 @@ O inglês [`DECISIONS.md`](DECISIONS.md) é a fonte autoritativa se houver diver
 | **Opções** | Alternativas consideradas. |
 | **Entregue** | Release/PR que implementou (se houver). |
 
-**Famílias de ID:** D1–D7 (security v0.5), D-M\* (memory), D-A\* (async), G\* (gaps memory-async), D-S\* (streaming), D-C\* (events), D-J\* (JSON Schema), D-JT\* (spikes de format), D-MT\* (tools de memória / M5), D-ST\* (stream parcial de tool-call), D-JE\* (unevaluated\*), D-XA\* (OAuth xAI), D-F/T/Y/X\* (trens P3), D-U\* (uso de tokens), D-H\* (hooks de execução), P-\* (produto/roadmap).
+**Famílias de ID:** D1–D7 (security v0.5), D-M\* (memory), D-A\* (async), G\* (gaps memory-async), D-S\* (streaming), D-C\* (events), D-J\* (JSON Schema), D-JT\* (spikes de format), D-MT\* (tools de memória / M5), D-ST\* (stream parcial de tool-call), D-JE\* (unevaluated\*), D-XA\* (OAuth xAI), D-F/T/Y/X\* (trens P3), D-U\* (uso de tokens), D-H\* (hooks de execução), D-P\* (persistência de Flow), P-\* (produto/roadmap).
 
 ---
 
@@ -293,6 +293,29 @@ Fonte: [`PLAN.hooks.pt-BR.md`](PLAN.hooks.pt-BR.md) §9 (§9.2 detalhes de imple
 
 ---
 
+## 7E. Persistência de Flow (D-P1–D-P12) — fechadas 2026-12-12 · v1.4.0 (em andamento)
+
+Fonte: [`PLAN.persistence.pt-BR.md`](PLAN.persistence.pt-BR.md) §9. PRs #72 (plano), #73 (checkpoints + `Resume`), #74 (`FileFlowStore`); D-P5–D-P8 saem com o PR 3 (pausa).
+
+| ID | Pergunta | Escolha | Alternativa rejeitada | Status | Entregue | Notas |
+|----|----------|---------|-----------------------|--------|----------|-------|
+| **D-P1** | Granularidade do checkpoint | Em toda barreira (depois de cada onda) mais o estado inicial | Por passo (passos paralelos compartilham `S`, então um snapshot no meio da onda não é consistente); só na pausa (sem recuperação de crash) | fechada | PR #73 | |
+| **D-P2** | Codificação do estado | `encoding/json` de `S` (só campos exportados; documentado) | `encoding/gob`; uma interface de codec do usuário (pode entrar depois sem quebrar) | fechada | PR #73 | |
+| **D-P3** | Stores no núcleo | Interface `FlowStore` + store em memória + store em arquivo | SQLite (exige driver cgo ou externo — quebra o P-DEPS) | fechada | PRs #73, #74 | |
+| **D-P4** | Identidade da execução | Run ID = o `KickoffID` da execução, devolvido em `FlowResult.RunID` / `PausedError` | Id escolhido pelo caller (pode virar opção depois) | fechada | PR #73 | |
+| **D-P5** | Retomar um passo pausado | Rodar o passo de novo desde o início com o feedback no ctx; os passos precisam ser idempotentes até a pausa | Continuations (impossível em Go sem manter a goroutine viva) | fechada | v1.4.0 (planejado) | |
+| **D-P6** | Pausa de dentro de uma crew | Um `*PausedError` de um hook/aprovador para o Kickoff (a tool não roda), como um bloqueio delegado; distinto de `ErrBlocked` | Tratar pausa como bloqueio (perde o sentido de "retomar depois") | fechada | v1.4.0 (planejado) | |
+| **D-P7** | Progresso da crew antes da pausa | Rodar a crew de novo do zero ao retomar; as aprovações são achadas pela chave | Cache da saída por task dentro do checkpoint (depois, plano próprio) | fechada | v1.4.0 (planejado) | |
+| **D-P8** | Formato do feedback | `FlowFeedback{Key, Approved, Reason, Text}` casado pela chave da pausa, vários por retomada | `map[string]any` livre; um feedback por execução | fechada | v1.4.0 (planejado) | |
+| **D-P9** | Mudança no grafo entre execuções | O fingerprint (nomes, tipos, deps) precisa bater, senão `ErrFlowMismatch`; migração de estado é responsabilidade do app | Retomada "best effort" pelos nomes que batem (resultados errados em silêncio) | fechada | PR #73 | |
+| **D-P10** | Retomadas concorrentes | Otimista: `Save` exige `seq = último + 1`, senão `ErrFlowConflict`; execução de passo pelo menos uma vez, documentada | Lock distribuído na interface (demais para uma biblioteca) | fechada | PRs #73, #74 | |
+| **D-P11** | Falha do store | Faz a execução falhar (`ErrFlowStore`) | Registrar e continuar (deixa de ser durável em silêncio) | fechada | PR #73 | |
+| **D-P12** | API de histórico | `Load(runID, seq)` + `History(runID, after, limit)`, só leitura; prune `WithFlowKeep(n)` no store em arquivo | API de consulta completa (filtros por status/tempo) — depois | fechada | PRs #73, #74 | |
+
+**Nota de implementação (PR #74):** o store em arquivo grava um arquivo JSON por checkpoint publicado com hard link, em vez de um JSONL por execução mais um arquivo de lock; assim a checagem de seq (D-P10) vale entre processos sem lock que possa ficar órfão.
+
+---
+
 ## 8. Escolhas de produto permanentes (P-*)
 
 | ID | Pergunta | Opções | Escolha | Status |
@@ -311,7 +334,7 @@ Fonte: [`PLAN.hooks.pt-BR.md`](PLAN.hooks.pt-BR.md) §9 (§9.2 detalhes de imple
 
 Itens adiados/abertos com condições de desbloqueio e IDs pré-alocados: [`PLAN.deferred-backlog.pt-BR.md`](PLAN.deferred-backlog.pt-BR.md) ([EN](PLAN.deferred-backlog.md)).
 
-Nada em D1–D7 / D-M\* / D-A\* / G\* / D-S\* / D-C\* / D-J\* / **D-F1–D-F12** / **D-T1–D-T10** / **D-Y1–D-Y10** / **D-X1–D-X8** / **D-U1–D-U10** / **D-H1–D-H12** está aberto para relitigar sem **novo ID**.
+Nada em D1–D7 / D-M\* / D-A\* / G\* / D-S\* / D-C\* / D-J\* / **D-F1–D-F12** / **D-T1–D-T10** / **D-Y1–D-Y10** / **D-X1–D-X8** / **D-U1–D-U10** / **D-H1–D-H12** / **D-P1–D-P12** está aberto para relitigar sem **novo ID**.
 
 | ID | Tópico | Status | Próximo passo |
 |----|--------|--------|---------------|
@@ -346,6 +369,7 @@ Nada em D1–D7 / D-M\* / D-A\* / G\* / D-S\* / D-C\* / D-J\* / **D-F1–D-F12**
 | 2026-09-20 | **P-M5** entregue: `recall_memory` / `remember` + `EnableMemoryTools`; D-MT1–D-MT5 **Entregue** preenchido. |
 | 2026-09-20 | **P-A5** entregue como **D-A7**: `DAG` alias de Sequential; `WithAsyncAll`; JSON `"dag"` mapeia para Sequential. |
 | 2026-12-11 | Registro retroativo: **D-U1–D-U10** (uso de tokens, fechadas 2026-12-04, entregues na v1.2.0) e **D-H1–D-H12** (hooks de execução, fechadas 2026-12-04, entregues na v1.3.0, correções da revisão no PR #70). |
+| 2026-12-12 | **D-P1–D-P12** (persistência de Flow) confirmadas; D-P1–D-P4 e D-P9–D-P12 entregues nos PRs #73/#74, D-P5–D-P8 com o PR da pausa. |
 
 ## 11. Relacionados
 

@@ -7,6 +7,27 @@ segue o [Versionamento Semantico](https://semver.org/lang/pt-BR/).
 
 ## [Unreleased]
 
+### Adicionado
+
+- **Checkpoints e retomada de Flow** (`Plan/PLAN.persistence.pt-BR.md`,
+  [`docs/pt-BR/flows.md`](docs/pt-BR/flows.md#checkpoints-e-retomada)):
+  `Flow.WithStore(store)` salva um `FlowCheckpoint` (estado em JSON, status
+  dos passos, seleções dos routers, traces, erros redigidos, uso) do estado
+  inicial, em toda barreira e no fim (`completed`, `failed`,
+  `interrupted`). `Flow.Resume(ctx, runID)` continua uma execução do último
+  checkpoint: passos concluídos não rodam de novo; os que falharam, foram
+  pulados ou interrompidos, sim. Recusa grafo de passos alterado
+  (`ErrFlowMismatch`), execução concluída (`ErrFlowCompleted`) e falta de
+  store (`ErrFlowNoStore`). Um checkpoint que não pode ser salvo faz a
+  execução falhar (`ErrFlowStore`). `FlowResult.RunID` / `Seq`; eventos
+  `flow_checkpointed`, `flow_resumed`.
+- **Stores de Flow**: interface `FlowStore` (`Save` com checagem otimista
+  de seq → `ErrFlowConflict`, `Load`, `History` paginado),
+  `NewMemoryFlowStore()` e `OpenFileFlowStore(dir, opts...)` (um arquivo
+  por checkpoint publicado com hard link, seguro entre processos; 0700 /
+  0600; `WithFlowKeep`, `WithFlowMaxCheckpointBytes`).
+- **Exemplo:** `examples/flow_resume` (offline).
+
 ## [v1.3.0] — 2026-12-11
 
 Release aditiva sobre o contrato v1. Exige Go 1.26+ (sem mudança).

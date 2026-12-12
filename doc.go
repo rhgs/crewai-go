@@ -292,6 +292,18 @@
 //	    Listen("work", stepWork, "boot")
 //	res, err := f.Run(ctx, MyState{})
 //
+// With WithStore, a flow saves a FlowCheckpoint at every barrier (state as
+// JSON, step statuses, traces, usage) and Resume continues a run from its
+// last checkpoint after a crash, a deploy or a cancellation. Finished steps
+// do not run again; an interrupted step does, so steps should be
+// idempotent. Stores: NewMemoryFlowStore, OpenFileFlowStore (one file per
+// checkpoint, atomic writes, conflicts across processes) or any FlowStore.
+// A checkpoint that cannot be saved fails the run (ErrFlowStore).
+//
+//	store, err := crewai.OpenFileFlowStore("/var/lib/myapp/flows")
+//	res, err := f.WithStore(store).Run(ctx, MyState{})
+//	res, err = f.Resume(ctx, res.RunID) // later, maybe in another process
+//
 // # Declarative crews
 //
 // LoadCrew / LoadCrewFile parse a JSON-subset document (no YAML parser;

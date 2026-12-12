@@ -300,7 +300,9 @@ lifecycle records (`CrewEvent`): kickoff, task/stage/wave, `llm_call_*`,
 `react_iteration`, `structured_repair`, `loop_phase`, `guardrail_blocked`,
 `hook_blocked` (see [Execution hooks](hooks.md#blocking)).
 Flow runs emit `flow_started` / `flow_step_*` / `flow_completed` via
-`Flow.WithEvents` (same `CrewEvent` type, metadata-only).
+`Flow.WithEvents` (same `CrewEvent` type, metadata-only), plus
+`flow_checkpointed` / `flow_resumed` with a store (see
+[Flows](flows.md#events)).
 
 Every model call the crew makes emits one `llm_call_started` /
 `llm_call_completed` pair. `Attrs["purpose"]` says which: `react`, `answer`,

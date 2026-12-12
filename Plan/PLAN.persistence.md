@@ -2,7 +2,7 @@
 
 > **Languages:** **English** (current) · [Português](PLAN.persistence.pt-BR.md)
 
-> **Status:** **Planned** — target **v1.4.0**; decisions confirmed 2026-12-12, implementation starting with PR 1.
+> **Status:** **In progress** — target **v1.4.0**. PR 1 checkpoints + `Resume` #73 (merged), PR 2 `FileFlowStore` #74 with docs and `examples/flow_resume`; PR 3 pause next.
 > **Decisions:** D-P1–D-P12 **confirmed** (2026-12-12, §9).
 > **Related:** `flow.go` (`Flow[S]`, waves and barriers), `filestore.go` (JSONL store, 0600/0700, locking), `internal/pathjail` (directory jail), `hooks.go` (`RequireApproval`, `ApproveFunc`, fail-closed), `invoke.go` (`toolRun.Abort`, how an error stops a Kickoff), `usage.go` (`UsageCollector`), `event.go` (`KickoffID`, events).
 > **Upstream reference:** CrewAI Python 1.15.46–1.15.51 (read 2026-12-11): `Flow.install_persistence` (late-bound backend), approval pause before listed tools (needs persistent flow storage), approval stand-in with a reason on resume, paginated read-only SQLite state history, historical state lookup by row id, checkpoint prune retention.
