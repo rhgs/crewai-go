@@ -38,7 +38,7 @@
 1. **Checkpoint** de um flow em toda barreira num `FlowStore` plugável, e **retomada** de uma execução interrompida (crash, cancelamento, falha) a partir da última barreira.
 2. **Pausa** a partir de qualquer passo — ou de uma aprovação de tool lá dentro de uma crew —, persistência, retorno ao caller e **retomada depois** com a decisão (aprovar/negar + motivo + texto).
 3. **Histórico**: listar os checkpoints de uma execução, paginado e só leitura; carregar um pelo número de sequência.
-4. Stores embutidos sem dependências: em memória e em arquivo (JSONL). O usuário pluga SQL/Redis/S3 pela interface.
+4. Stores embutidos sem dependências: em memória e em arquivo (um arquivo JSON por checkpoint). O usuário pluga SQL/Redis/S3 pela interface.
 5. Nenhuma mudança de comportamento quando não há store.
 
 ---
@@ -155,7 +155,7 @@ func PausingApproval(reason func(t *ToolInvocation) string) ApproveFunc
 |---|---|
 | `flow.go` | opção de store, checkpoint nas barreiras, `Resume`, tratamento de pausa, `FlowResult.RunID/Seq/Paused` |
 | `flow_store.go` (novo) | `FlowStore`, `FlowCheckpoint`, status, erros, `MemoryFlowStore`, fingerprint |
-| `flow_filestore.go` (novo) | `FileFlowStore`: um arquivo JSONL por execução num diretório com jail, 0600/0700, mutex de processo + arquivo de lock, CAS no seq, limite de tamanho, prune keep-N |
+| `flow_filestore.go` (novo) | `FileFlowStore`: um diretório por execução, um arquivo JSON por checkpoint publicado de forma atômica (arquivo temporário + hard link que falha se o nome existe, então a checagem de seq vale entre processos sem arquivo de lock), run IDs restritos a `[A-Za-z0-9_-]`, 0600/0700, limite de tamanho, prune keep-N. *Mudou no PR 2 de "um JSONL por execução + arquivo de lock": o hard link dá escrita atômica e conflito entre processos sem o problema de lock órfão.* |
 | `pause.go` (novo) | `Pause`, `PausedError`, `ErrPaused`, `FlowFeedback`, `FlowFeedbackFor`, `PausingApproval` |
 | `hooks.go`, `invoke.go` | manter o `*PausedError` no `callHook`; interromper o Kickoff na pausa como num bloqueio delegado |
 | `event.go` | `flow_checkpointed`, `flow_paused`, `flow_resumed` |
@@ -193,7 +193,7 @@ func PausingApproval(reason func(t *ToolInvocation) string) ApproveFunc
 | PR | Conteúdo |
 |---|---|
 | **PR 1** | `FlowStore`, `MemoryFlowStore`, checkpoints nas barreiras, `Resume` para crash/cancelamento/falha, fingerprint, eventos |
-| **PR 2** | `FileFlowStore` (JSONL, jail, permissões, CAS, prune, paginação, limite de tamanho, fuzz) |
+| **PR 2** | `FileFlowStore` (arquivo por checkpoint, publicação atômica, permissões, CAS, prune, paginação, limite de tamanho, fuzz) |
 | **PR 3** | `Pause`, `PausedError`, `FlowFeedback`, `PausingApproval`, integração com hooks/Kickoff, `examples/flow_approval` |
 | **PR 4** | docs (`flows.md`, `hooks.md`, `concurrency.md`, README, SECURITY) EN/PT, CHANGELOG v1.4.0, decisões, marketing |
 
@@ -205,7 +205,7 @@ func PausingApproval(reason func(t *ToolInvocation) string) ApproveFunc
 |---|---|---|---|
 | **D-P1** | Granularidade do checkpoint | Em toda barreira (depois de cada onda) mais o estado inicial | Por passo (passos paralelos compartilham `S`, então um snapshot no meio da onda não é consistente); só na pausa (sem recuperação de crash) |
 | **D-P2** | Codificação do estado | `encoding/json` de `S` (só campos exportados; documentado) | `encoding/gob`; uma interface de codec do usuário (pode entrar depois sem quebrar) |
-| **D-P3** | Stores no núcleo | Interface `FlowStore` + store em memória + store em arquivo JSONL | SQLite (exige driver cgo ou externo — quebra o P-DEPS) |
+| **D-P3** | Stores no núcleo | Interface `FlowStore` + store em memória + store em arquivo | SQLite (exige driver cgo ou externo — quebra o P-DEPS) |
 | **D-P4** | Identidade da execução | Run ID = o `KickoffID` da execução, devolvido em `FlowResult.RunID` / `PausedError` | Id escolhido pelo caller (pode virar opção depois) |
 | **D-P5** | Retomar um passo pausado | Rodar o passo de novo desde o início com o feedback no ctx; os passos precisam ser idempotentes até a pausa | Continuations (impossível em Go sem manter a goroutine viva) |
 | **D-P6** | Pausa de dentro de uma crew | Um `*PausedError` de um hook/aprovador para o Kickoff (a tool não roda), como um bloqueio delegado; distinto de `ErrBlocked` | Tratar pausa como bloqueio (perde o sentido de "retomar depois") |
