@@ -87,6 +87,23 @@ var (
 	// ErrFlowStartDeps is returned when Start is used on a step that
 	// declares dependencies (D-F4).
 	ErrFlowStartDeps = errors.New("crewai: Start step cannot declare deps")
+	// ErrFlowStore wraps every failure to save or load a checkpoint,
+	// including a state that cannot be encoded as JSON. A run with a store
+	// fails when a checkpoint cannot be saved (D-P11).
+	ErrFlowStore = errors.New("crewai: flow store")
+	// ErrFlowConflict is returned by FlowStore.Save when the checkpoint is
+	// not the next one of its run: another process saved first (D-P10).
+	ErrFlowConflict = errors.New("crewai: flow checkpoint conflict")
+	// ErrFlowNotFound is returned when a run or checkpoint does not exist.
+	ErrFlowNotFound = errors.New("crewai: flow checkpoint not found")
+	// ErrFlowMismatch is returned by Resume when the checkpoint was written
+	// by a different step graph or an unknown format version (D-P9).
+	ErrFlowMismatch = errors.New("crewai: flow checkpoint does not match this flow")
+	// ErrFlowCompleted is returned by Resume for a run that already
+	// finished.
+	ErrFlowCompleted = errors.New("crewai: flow run already completed")
+	// ErrFlowNoStore is returned by Resume when the Flow has no store.
+	ErrFlowNoStore = errors.New("crewai: flow has no store")
 
 	// ErrSchemaRefCycle is returned when JSON Schema $ref resolution detects a cycle.
 	ErrSchemaRefCycle = errors.New("crewai: JSON Schema $ref cycle")
