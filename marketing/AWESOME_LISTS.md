@@ -48,7 +48,7 @@
 ## v1.4.0 — use when released
 
 Bump "stable v1 API (v1.3.0)" to v1.4.0 and add "durable flows
-(checkpoint/resume)" after "typed flows" in the one-line descriptions.
+(checkpoint/resume, pausable approvals)" after "typed flows" in the one-line descriptions.
 
 ---
 

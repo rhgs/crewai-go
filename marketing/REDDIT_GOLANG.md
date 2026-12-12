@@ -95,6 +95,12 @@ so two processes resuming the same run get `ErrFlowConflict` instead of
 interleaving. Stdlib only; plug in SQL/Redis through the `FlowStore`
 interface.
 
+Human approvals no longer hold a goroutine: with
+`RequireApproval(tools, crewai.PausingApproval(nil))` a tool call pauses
+the flow, and `flow.Resume(ctx, runID, crewai.FlowFeedback{Key: k,
+Approved: true})` continues it, hours later or in another process. The
+tool never runs without the decision.
+
 ---
 
 ## Posting tips

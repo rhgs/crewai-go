@@ -27,6 +27,7 @@ Cada subpasta é um programa executável independente.
 | `rag_file`      | Padrão RAG: FileStore + embedder como Tool (offline) | ❌ Não               |
 | `flows_research`| `Flow[S]` Start/Listen/Router (offline)            | ❌ Não                  |
 | `flow_resume`   | Checkpoints de Flow em disco, parar no meio, `Resume` de um processo novo (offline) | ❌ Não |
+| `flow_approval` | `PausingApproval`: a chamada de tool de uma crew pausa o flow; `Resume` com a decisão (offline) | ❌ Não |
 | `declarative`   | `LoadCrewFile` subconjunto JSON + Build (offline)  | ❌ Não                  |
 | `trace_export`  | `TraceRecorder` JSONL metadata-only (offline)      | ❌ Não                  |
 | `native_tools`  | Function calling nativo do provedor (`ToolModeNative`, mock) | ❌ Não         |
@@ -45,6 +46,7 @@ Cada subpasta é um programa executável independente.
 go run ./examples/custom_llm
 go run ./examples/flows_research  # Flow[S] Start/Listen/Router
 go run ./examples/flow_resume     # FileFlowStore + Resume; FLOW_DIR opcional
+go run ./examples/flow_approval   # pausa + Resume com feedback; -deny rejeita
 go run ./examples/declarative     # LoadCrewFile subconjunto JSON
 go run ./examples/trace_export    # TraceRecorder JSONL
 go run ./examples/events          # WithEvents JSONL

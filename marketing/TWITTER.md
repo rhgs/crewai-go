@@ -39,7 +39,10 @@
 >    after a crash or deploy, even in another process. Stdlib-only file
 >    store with atomic writes and cross-process conflict detection.
 
-> Single tweet: crewai-go v1.4.0 — idiomatic Go port of CrewAI, now with checkpointed flows you can resume after a crash or deploy. Zero dependencies, stdlib only.
+> 3/ Human-in-the-loop without a blocked goroutine: a tool approval
+>    pauses the flow, you resume it with the decision hours later.
+
+> Single tweet: crewai-go v1.4.0 — idiomatic Go port of CrewAI, now with checkpointed flows you can resume after a crash or deploy, and approvals that pause instead of block. Zero dependencies, stdlib only.
 
 ## Single-tweet alt
 

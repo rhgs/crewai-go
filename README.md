@@ -663,8 +663,16 @@ res, err := f.WithStore(store).Run(ctx, MyState{})
 
 Steps that finished are not run again; steps should be idempotent, because
 a step interrupted mid-way runs again. Details in
-[`docs/flows.md`](docs/flows.md#checkpoints-and-resume). Offline demos:
-`examples/flows_research`, `examples/flow_resume`.
+[`docs/flows.md`](docs/flows.md#checkpoints-and-resume).
+
+A step, a hook or a tool approver can also **pause** the run to wait for a
+person, without holding a goroutine: `crewai.Pause(key, reason)` saves a
+`paused` checkpoint, and `f.Resume(ctx, runID, crewai.FlowFeedback{Key:
+key, Approved: true})` continues it, hours later if needed.
+`crewai.PausingApproval` does this for `RequireApproval` tool calls inside
+a crew ([pause and approval](docs/flows.md#pause-and-approval)). Offline
+demos: `examples/flows_research`, `examples/flow_resume`,
+`examples/flow_approval`.
 
 ## Progress & warnings
 
@@ -749,6 +757,7 @@ Run the included examples:
 go run ./examples/custom_llm     # offline, no API key
 go run ./examples/flows_research # Flow[S] Start/Listen/Router (offline)
 go run ./examples/flow_resume    # Flow checkpoints + Resume from disk (offline)
+go run ./examples/flow_approval  # pause for a tool approval, resume with the decision (offline)
 go run ./examples/ollama         # local Ollama (or OLLAMA_CLOUD=1)
 go run ./examples/streaming     # WithStream deltas (offline mock)
 go run ./examples/hooks          # redact / block / approve hooks (offline mock)

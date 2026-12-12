@@ -2,7 +2,7 @@
 
 > **Languages:** **English** (current) · [Português](PLAN.persistence.pt-BR.md)
 
-> **Status:** **In progress** — target **v1.4.0**. PR 1 checkpoints + `Resume` #73 (merged), PR 2 `FileFlowStore` #74 with docs and `examples/flow_resume`; PR 3 pause next.
+> **Status:** **In progress** — target **v1.4.0**. PR 1 checkpoints + `Resume` #73 (merged), PR 2 `FileFlowStore` #74 with docs and `examples/flow_resume` (merged); PR 3 `Pause` / `PausingApproval` with docs and `examples/flow_approval` open; PR 4 release next.
 > **Decisions:** D-P1–D-P12 **confirmed** (2026-12-12, §9).
 > **Related:** `flow.go` (`Flow[S]`, waves and barriers), `filestore.go` (JSONL store, 0600/0700, locking), `internal/pathjail` (directory jail), `hooks.go` (`RequireApproval`, `ApproveFunc`, fail-closed), `invoke.go` (`toolRun.Abort`, how an error stops a Kickoff), `usage.go` (`UsageCollector`), `event.go` (`KickoffID`, events).
 > **Upstream reference:** CrewAI Python 1.15.46–1.15.51 (read 2026-12-11): `Flow.install_persistence` (late-bound backend), approval pause before listed tools (needs persistent flow storage), approval stand-in with a reason on resume, paginated read-only SQLite state history, historical state lookup by row id, checkpoint prune retention.
@@ -219,6 +219,15 @@ func PausingApproval(reason func(t *ToolInvocation) string) ApproveFunc
 ### 9.1 Review fixes (2026-12-12, PR #74)
 
 A code and security review of PRs #73/#74 before PR 3 led to: each save bounded by `FlowSaveTimeout` (30 s) while still ignoring the run's cancellation; a step/ctx error joined to a final store error; stale `.tmp-*` files (full checkpoints) removed after an hour; store error paths relative to the root; `Load` refusing non-regular files like the listing does; a length-prefixed graph fingerprint; tests for concurrent resumes of one run (`ErrFlowConflict`, at-least-once) and for the hard-link conflict inside `Save`.
+
+
+### 9.2 Pause implementation notes (PR 3)
+
+- Checkpoints also keep `Feedback`: every decision given on resume so far. A step that pauses twice gets the first decision again when it runs a third time, without the caller passing it again.
+- A resume missing feedback for an open pause runs and saves nothing and returns `*PausedError` with the pauses still open (§4.3 "pauses again").
+- `callHook` still wraps a hook's error in `*BlockedError`; the pause is found through `Unwrap` (`pausedOf`), which keeps the fail-closed path untouched for every other error.
+- A pause without a key fails the step (it could never be answered). A failure in the same wave wins over a pause (`failed`). `WithFlowContinueOnError` still returns the pause.
+- `PausingApproval` derives the key from agent, task, tool and input (length-prefixed SHA-256). `RequireApproval` now keeps an approver's own `*BlockedError` reason (used for the deny reason).
 
 ---
 

@@ -2,7 +2,7 @@
 
 > **Idiomas:** [English](PLAN.persistence.md) · **Português** (atual)
 
-> **Status:** **Em andamento** — alvo **v1.4.0**. PR 1 checkpoints + `Resume` #73 (mergeado), PR 2 `FileFlowStore` #74 com docs e `examples/flow_resume`; PR 3 pausa em seguida.
+> **Status:** **Em andamento** — alvo **v1.4.0**. PR 1 checkpoints + `Resume` #73 (mergeado), PR 2 `FileFlowStore` #74 com docs e `examples/flow_resume` (mergeado); PR 3 `Pause` / `PausingApproval` com docs e `examples/flow_approval` aberto; PR 4 release a seguir.
 > **Decisões:** D-P1–D-P12 **confirmadas** (2026-12-12, §9).
 > **Relacionados:** `flow.go` (`Flow[S]`, ondas e barreiras), `filestore.go` (store JSONL, 0600/0700, lock), `internal/pathjail` (jail de diretório), `hooks.go` (`RequireApproval`, `ApproveFunc`, fail-closed), `invoke.go` (`toolRun.Abort`, como um erro interrompe um Kickoff), `usage.go` (`UsageCollector`), `event.go` (`KickoffID`, eventos).
 > **Referência upstream:** CrewAI Python 1.15.46–1.15.51 (lido em 2026-12-11): `Flow.install_persistence` (backend ligado depois), pausa para aprovação antes de tools listadas (exige armazenamento persistente do flow), "approval stand-in" com motivo ao retomar, histórico de estado paginado e só leitura em SQLite, busca de estado histórico por id de linha, retenção com prune de checkpoints.
@@ -219,6 +219,15 @@ func PausingApproval(reason func(t *ToolInvocation) string) ApproveFunc
 ### 9.1 Correções da revisão (2026-12-12, PR #74)
 
 Uma revisão de código e segurança dos PRs #73/#74 antes do PR 3 trouxe: cada salvamento com limite de `FlowSaveTimeout` (30 s), ainda ignorando o cancelamento da execução; erro de passo/ctx somado a um erro final do store; arquivos `.tmp-*` antigos (checkpoints completos) apagados depois de uma hora; caminhos relativos à raiz nos erros do store; `Load` recusando o que não é arquivo regular, como a listagem já fazia; impressão digital do grafo com prefixo de tamanho; testes de retomadas concorrentes da mesma execução (`ErrFlowConflict`, pelo menos uma vez) e do conflito do hard link dentro do `Save`.
+
+
+### 9.2 Notas de implementação da pausa (PR 3)
+
+- Os checkpoints também guardam `Feedback`: todas as decisões dadas nas retomadas até ali. Um passo que pausa duas vezes recebe de novo a primeira decisão ao rodar pela terceira vez, sem o chamador repassá-la.
+- Uma retomada sem feedback para uma pausa aberta não roda nem salva nada e retorna `*PausedError` com as pausas ainda abertas (o "pausa de novo" do §4.3).
+- O `callHook` continua embrulhando o erro do hook em `*BlockedError`; a pausa é achada via `Unwrap` (`pausedOf`), o que mantém intacto o caminho fail-closed de todos os outros erros.
+- Uma pausa sem chave faz o passo falhar (nunca poderia ser respondida). Uma falha na mesma onda vence a pausa (`failed`). `WithFlowContinueOnError` continua retornando a pausa.
+- O `PausingApproval` deriva a chave de agente, tarefa, tool e entrada (SHA-256 com prefixo de tamanho). O `RequireApproval` agora mantém o motivo de um `*BlockedError` do próprio aprovador (usado no motivo da negação).
 
 ---
 

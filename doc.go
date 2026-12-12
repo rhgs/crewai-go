@@ -304,6 +304,13 @@
 //	res, err := f.WithStore(store).Run(ctx, MyState{})
 //	res, err = f.Resume(ctx, res.RunID) // later, maybe in another process
 //
+// A step, hook or approver can return Pause(key, reason) to wait for a
+// decision without holding a goroutine: the flow saves a paused checkpoint
+// and returns a *PausedError (ErrPaused); Resume(ctx, runID, feedback...)
+// runs the paused step again with the FlowFeedback on its ctx
+// (FlowFeedbackFor). PausingApproval is an ApproveFunc for RequireApproval
+// that pauses a crew's tool call this way.
+//
 // # Declarative crews
 //
 // LoadCrew / LoadCrewFile parse a JSON-subset document (no YAML parser;

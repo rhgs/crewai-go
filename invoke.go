@@ -3,7 +3,6 @@ package crewai
 import (
 	"context"
 	"encoding/json"
-	"errors"
 	"fmt"
 	"slices"
 	"time"
@@ -122,6 +121,13 @@ func hookedModelCall(ctx context.Context, a *Agent, t *Task, purpose string, ite
 	c.Tools = slices.Clone(specs)
 
 	if be := runModelHooks(ctx, hooks, false, c); be != nil {
+		if pe := pausedOf(be); pe != nil {
+			// A pause is not a block: no hook_blocked event; the Kickoff
+			// stops with ErrPaused (D-P6).
+			c.Blocked, c.Err = true, pe
+			runModelHooks(ctx, hooks, true, c)
+			return c, pe
+		}
 		emitHookBlocked(ctx, HookBeforeModelCall, c.Agent, c.Task, "", be)
 		c.Blocked, c.Err = true, be
 		runModelHooks(ctx, hooks, true, c) // observe only: already blocked
@@ -137,6 +143,9 @@ func hookedModelCall(ctx context.Context, a *Agent, t *Task, purpose string, ite
 		return c, err
 	}
 	if be := runModelHooks(ctx, hooks, true, c); be != nil {
+		if pe := pausedOf(be); pe != nil {
+			return c, pe
+		}
 		emitHookBlocked(ctx, HookAfterModelCall, c.Agent, c.Task, "", be)
 		return c, be
 	}
@@ -220,8 +229,9 @@ type toolRun struct {
 	// any before-hook edit. Use it for traces and logs.
 	Input string
 	// Abort is set when the tool itself returned an error matching
-	// ErrBlocked (a hook blocked a call inside it, e.g. a delegated
-	// coworker's model call). The caller must stop and return it (D-H5).
+	// ErrBlocked or ErrPaused (a hook blocked or paused a call inside it,
+	// e.g. a delegated coworker's model call), or when a tool hook paused.
+	// The caller must stop and return it (D-H5, D-P6).
 	Abort error
 }
 
@@ -242,7 +252,14 @@ func invokeTool(ctx context.Context, a *Agent, t *Task, tool Tool, inv ToolInvoc
 	inv.Agent, inv.Task = callLabels(a, t)
 	inv.DelegatedBy = slices.Clone(delegationStack(ctx))
 	var run toolRun
-	if be := runToolHooks(ctx, hooks, false, &inv); be != nil {
+	if be := runToolHooks(ctx, hooks, false, &inv); be != nil && pausedOf(be) != nil {
+		// Pause (D-P6): the tool does not run and the caller stops the
+		// Kickoff with the pause. Nothing is shown to the model.
+		pe := pausedOf(be)
+		inv.Blocked, inv.Err = true, pe
+		runToolHooks(ctx, hooks, true, &inv) // observe only
+		run.Blocked, run.Abort = true, pe
+	} else if be != nil {
 		emitHookBlocked(ctx, HookBeforeToolCall, inv.Agent, inv.Task, inv.Tool, be)
 		inv.Blocked, inv.Err = true, be
 		inv.Output = blockedObservation(inv.Tool, be)
@@ -251,7 +268,10 @@ func invokeTool(ctx context.Context, a *Agent, t *Task, tool Tool, inv ToolInvoc
 	} else {
 		run = checkAndCallTool(ctx, tool, &inv)
 		inv.Facts = run.Facts
-		if be := runToolHooks(ctx, hooks, true, &inv); be != nil {
+		if be := runToolHooks(ctx, hooks, true, &inv); be != nil && pausedOf(be) != nil {
+			run.Abort = pausedOf(be)
+			inv.Facts = nil
+		} else if be != nil {
 			emitHookBlocked(ctx, HookAfterToolCall, inv.Agent, inv.Task, inv.Tool, be)
 			inv.Output = blockedObservation(inv.Tool, be)
 			inv.Facts = nil
@@ -288,7 +308,7 @@ func checkAndCallTool(ctx context.Context, tool Tool, inv *ToolInvocation) toolR
 		inv.Output = fmt.Sprintf("Error running tool %q: %v", inv.Tool, err)
 		run.Failed = true
 		run.Output = inv.Output
-		if errors.Is(err, ErrBlocked) {
+		if stopsRun(err) {
 			run.Abort = err
 		}
 		return run

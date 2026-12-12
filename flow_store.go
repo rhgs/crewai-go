@@ -27,6 +27,9 @@ const (
 	// FlowFailed marks a run stopped by a step error (fail-fast). Resuming
 	// it runs the failed steps again.
 	FlowFailed FlowRunStatus = "failed"
+	// FlowPaused marks a run waiting for decisions (Pauses); resume it with
+	// feedback for each of them.
+	FlowPaused FlowRunStatus = "paused"
 	// FlowCompleted marks a finished run. It cannot be resumed.
 	FlowCompleted FlowRunStatus = "completed"
 )
@@ -63,6 +66,11 @@ type FlowCheckpoint struct {
 	Traces      []FlowStepTrace   `json:"traces,omitempty"`
 	Errors      map[string]string `json:"errors,omitempty"`
 	Usage       Usage             `json:"usage"`
+	// Pauses are the open decisions of a paused run.
+	Pauses []FlowPause `json:"pauses,omitempty"`
+	// Feedback is every decision given on resume so far, kept so steps
+	// that run again get them (D-P8).
+	Feedback []FlowFeedback `json:"feedback,omitempty"`
 }
 
 // clone returns a deep copy, so a store never shares memory with callers.
@@ -76,6 +84,8 @@ func (cp FlowCheckpoint) clone() FlowCheckpoint {
 	cp.Steps = steps
 	cp.Traces = slices.Clone(cp.Traces)
 	cp.Errors = maps.Clone(cp.Errors)
+	cp.Pauses = slices.Clone(cp.Pauses)
+	cp.Feedback = slices.Clone(cp.Feedback)
 	return cp
 }
 

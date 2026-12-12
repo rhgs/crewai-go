@@ -660,8 +660,17 @@ res, err := f.WithStore(store).Run(ctx, MyState{})
 
 Passos que terminaram não rodam de novo; os passos devem ser idempotentes,
 porque um passo interrompido no meio roda de novo. Detalhes em
-[`docs/pt-BR/flows.md`](docs/pt-BR/flows.md#checkpoints-e-retomada). Demos
-offline: `examples/flows_research`, `examples/flow_resume`.
+[`docs/pt-BR/flows.md`](docs/pt-BR/flows.md#checkpoints-e-retomada).
+
+Um passo, um hook ou um aprovador de tool também pode **pausar** a
+execução para esperar uma pessoa, sem prender uma goroutine:
+`crewai.Pause(key, reason)` salva um checkpoint `paused`, e
+`f.Resume(ctx, runID, crewai.FlowFeedback{Key: key, Approved: true})`
+continua, horas depois se for preciso. O `crewai.PausingApproval` faz isso
+para chamadas de tool com `RequireApproval` dentro de uma crew
+([pausa e aprovação](docs/pt-BR/flows.md#pausa-e-aprovação)). Demos
+offline: `examples/flows_research`, `examples/flow_resume`,
+`examples/flow_approval`.
 
 ## Progresso e warnings
 
@@ -748,6 +757,7 @@ Execute os exemplos incluídos:
 go run ./examples/custom_llm     # offline, sem chave
 go run ./examples/flows_research # Flow[S] Start/Listen/Router (offline)
 go run ./examples/flow_resume    # checkpoints de Flow + Resume do disco (offline)
+go run ./examples/flow_approval  # pausa para aprovar uma tool, retoma com a decisão (offline)
 go run ./examples/ollama         # Ollama local (ou OLLAMA_CLOUD=1)
 go run ./examples/streaming     # deltas WithStream (mock offline)
 go run ./examples/hooks          # hooks de redação / bloqueio / aprovação (mock offline)

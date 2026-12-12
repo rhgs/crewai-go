@@ -149,6 +149,17 @@ res, err = flow.Resume(ctx, res.RunID) // after a restart
 Finished steps do not run again. The file store writes one JSON file per
 checkpoint and publishes it with a hard link, so readers never see a
 partial file and two processes cannot both save the same checkpoint.
+
+The same checkpoints make long human approvals cheap: wrap a tool with
+`RequireApproval(tools, crewai.PausingApproval(nil))` and the flow pauses
+when the agent asks for it, then resumes with the decision:
+
+```go
+res, err := flow.Run(ctx, State{})          // errors.Is(err, crewai.ErrPaused)
+// ...hours later, after someone clicks "approve":
+res, err = flow.Resume(ctx, res.RunID,
+    crewai.FlowFeedback{Key: res.Paused[0].Key, Approved: true})
+```
 -->
 
 ### Knowing what it costs (v1.2.0)
