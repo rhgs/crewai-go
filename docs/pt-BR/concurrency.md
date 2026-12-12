@@ -135,6 +135,14 @@ trava o estado do usuário (D-F5); coloque mutex nos campos que steps
 concorrentes escrevem. Cancelamento é checado na **próxima barreira**
 (D-F11), não no meio do step. Ver [Flows](flows.md).
 
+Com um store, os checkpoints são feitos só nas barreiras, quando nenhum
+passo está rodando, então o `S` salvo é consistente sem travá-lo (D-P1).
+Passos retomados rodam **pelo menos uma vez**: um passo interrompido por
+um crash roda de novo, e dois processos retomando a mesma execução rodam
+passos até um deles não conseguir salvar, com `ErrFlowConflict` (D-P10). O
+`FileFlowStore` pode ser compartilhado entre processos; o `Resume` num
+`*Flow` é single-flight com o `Run` (`ErrFlowRunning`).
+
 ## Receitas práticas
 
 ```go

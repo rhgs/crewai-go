@@ -7,6 +7,27 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Added
+
+- **Flow checkpoints and resume** (`Plan/PLAN.persistence.md`,
+  [`docs/flows.md`](docs/flows.md#checkpoints-and-resume)):
+  `Flow.WithStore(store)` saves a `FlowCheckpoint` (state as JSON, step
+  statuses, router selections, traces, redacted errors, usage) for the
+  initial state, at every barrier and at the end (`completed`, `failed`,
+  `interrupted`). `Flow.Resume(ctx, runID)` continues a run from its last
+  checkpoint: finished steps are not run again, failed/skipped/interrupted
+  ones are. Refuses a changed step graph (`ErrFlowMismatch`), a finished
+  run (`ErrFlowCompleted`) and a missing store (`ErrFlowNoStore`). A
+  checkpoint that cannot be saved fails the run (`ErrFlowStore`); each
+  save is bounded by `FlowSaveTimeout` (30 s).
+  `FlowResult.RunID` / `Seq`; events `flow_checkpointed`, `flow_resumed`.
+- **Flow stores**: `FlowStore` interface (`Save` with an optimistic seq
+  check → `ErrFlowConflict`, `Load`, paged `History`),
+  `NewMemoryFlowStore()` and `OpenFileFlowStore(dir, opts...)` (one file
+  per checkpoint published with a hard link, safe across processes; 0700 /
+  0600; `WithFlowKeep`, `WithFlowMaxCheckpointBytes`).
+- **Example:** `examples/flow_resume` (offline).
+
 ## [v1.3.0] — 2026-12-11
 
 Additive release on the v1 contract. Requires Go 1.26+ (unchanged).

@@ -9,6 +9,7 @@ import (
 	"sync"
 	"sync/atomic"
 	"testing"
+	"time"
 )
 
 // pState is a JSON-encodable flow state.
@@ -629,5 +630,107 @@ func TestFlowFingerprint(t *testing.T) {
 		if other == a {
 			t.Fatalf("%s change not detected", name)
 		}
+	}
+}
+
+// hangStore blocks every Save until its ctx ends, like a store whose
+// network call never returns.
+type hangStore struct{ *MemoryFlowStore }
+
+func (hangStore) Save(ctx context.Context, _ FlowCheckpoint) error {
+	<-ctx.Done()
+	return ctx.Err()
+}
+
+func TestFlowStore_SaveIsBounded(t *testing.T) {
+	old := flowSaveTimeout
+	flowSaveTimeout = 50 * time.Millisecond
+	defer func() { flowSaveTimeout = old }()
+	var runs stepRuns
+	f := linearFlow(&runs, nil).WithStore(hangStore{NewMemoryFlowStore()})
+	done := make(chan error, 1)
+	go func() {
+		_, err := f.Run(context.Background(), pState{})
+		done <- err
+	}()
+	select {
+	case err := <-done:
+		if !errors.Is(err, ErrFlowStore) || !errors.Is(err, context.DeadlineExceeded) {
+			t.Fatalf("%v", err)
+		}
+	case <-time.After(5 * time.Second):
+		t.Fatal("a hanging store kept Run from returning")
+	}
+}
+
+func TestFlowStore_FinalSaveErrorKeepsStepError(t *testing.T) {
+	var runs stepRuns
+	boom := errors.New("boom")
+	// Saves 1 (initial) and 2 (after a) succeed; the final "failed"
+	// checkpoint after b's error does not.
+	f := linearFlow(&runs, func(name string, _ int) error {
+		if name == "b" {
+			return boom
+		}
+		return nil
+	}).WithStore(&flakyStore{MemoryFlowStore: NewMemoryFlowStore(), ok: 2})
+	_, err := f.Run(context.Background(), pState{})
+	if !errors.Is(err, ErrFlowStore) || !errors.Is(err, boom) {
+		t.Fatalf("want both errors, got %v", err)
+	}
+}
+
+// Two Flow values (two processes) resuming the same run: the one that
+// saves second gets ErrFlowConflict and stops.
+func TestFlowResume_ConcurrentResumesConflict(t *testing.T) {
+	st := NewMemoryFlowStore()
+	ctx, cancel := context.WithCancel(context.Background())
+	first := NewFlow[pState]().WithStore(st).
+		Start("a", func(context.Context, *pState) error { cancel(); return nil }).
+		Listen("b", func(context.Context, *pState) error { return nil }, "a")
+	res, _ := first.Run(ctx, pState{})
+
+	entered := make(chan struct{})
+	release := make(chan struct{})
+	var bRuns atomic.Int32
+	slow := NewFlow[pState]().WithStore(st).
+		Start("a", func(context.Context, *pState) error { return nil }).
+		Listen("b", func(context.Context, *pState) error {
+			bRuns.Add(1)
+			close(entered)
+			<-release
+			return nil
+		}, "a")
+	fast := NewFlow[pState]().WithStore(st).
+		Start("a", func(context.Context, *pState) error { return nil }).
+		Listen("b", func(context.Context, *pState) error { bRuns.Add(1); return nil }, "a")
+
+	slowErr := make(chan error, 1)
+	go func() {
+		_, err := slow.Resume(context.Background(), res.RunID)
+		slowErr <- err
+	}()
+	<-entered
+	if _, err := fast.Resume(context.Background(), res.RunID); err != nil {
+		t.Fatalf("fast resume: %v", err)
+	}
+	close(release)
+	err := <-slowErr
+	if !errors.Is(err, ErrFlowConflict) || !errors.Is(err, ErrFlowStore) {
+		t.Fatalf("slow resume: %v", err)
+	}
+	// At-least-once: both processes ran b.
+	if bRuns.Load() != 2 {
+		t.Fatalf("b ran %d times", bRuns.Load())
+	}
+}
+
+func TestFlowFingerprint_LengthPrefixed(t *testing.T) {
+	noop := func(context.Context, *pState) error { return nil }
+	// Under a separator-based encoding these two graphs could collide.
+	a := NewFlow[pState]().Start("a\x00", noop).Start("b", noop).fingerprint()
+	b := NewFlow[pState]().Start("a", noop).Start("\x00b", noop).fingerprint()
+	if a == b {
+		t.Fatal("fingerprints collide")
 	}
 }

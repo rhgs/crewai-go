@@ -2,7 +2,7 @@
 
 > **Languages:** **English** (current) · [Português](PLAN.persistence.pt-BR.md)
 
-> **Status:** **Planned** — target **v1.4.0**; decisions confirmed 2026-12-12, implementation starting with PR 1.
+> **Status:** **In progress** — target **v1.4.0**. PR 1 checkpoints + `Resume` #73 (merged), PR 2 `FileFlowStore` #74 with docs and `examples/flow_resume`; PR 3 pause next.
 > **Decisions:** D-P1–D-P12 **confirmed** (2026-12-12, §9).
 > **Related:** `flow.go` (`Flow[S]`, waves and barriers), `filestore.go` (JSONL store, 0600/0700, locking), `internal/pathjail` (directory jail), `hooks.go` (`RequireApproval`, `ApproveFunc`, fail-closed), `invoke.go` (`toolRun.Abort`, how an error stops a Kickoff), `usage.go` (`UsageCollector`), `event.go` (`KickoffID`, events).
 > **Upstream reference:** CrewAI Python 1.15.46–1.15.51 (read 2026-12-11): `Flow.install_persistence` (late-bound backend), approval pause before listed tools (needs persistent flow storage), approval stand-in with a reason on resume, paginated read-only SQLite state history, historical state lookup by row id, checkpoint prune retention.
@@ -38,7 +38,7 @@
 1. **Checkpoint** a flow at every barrier to a pluggable `FlowStore`, and **resume** an interrupted run (crash, cancel, failure) from its last barrier.
 2. **Pause** from any step — or from a tool approval deep inside a crew — persist, return to the caller, and **resume later** with the decision (approve/deny + reason + text).
 3. **History**: list checkpoints of a run, paginated and read-only; load one by sequence number.
-4. Built-in stores with no dependencies: in-memory and file (JSONL). Users can plug SQL/Redis/S3 through the interface.
+4. Built-in stores with no dependencies: in-memory and file (one JSON file per checkpoint). Users can plug SQL/Redis/S3 through the interface.
 5. Zero behaviour change when no store is attached.
 
 ---
@@ -155,7 +155,7 @@ func PausingApproval(reason func(t *ToolInvocation) string) ApproveFunc
 |---|---|
 | `flow.go` | store option, checkpoint at barriers, `Resume`, pause handling, `FlowResult.RunID/Seq/Paused` |
 | `flow_store.go` (new) | `FlowStore`, `FlowCheckpoint`, statuses, errors, `MemoryFlowStore`, fingerprint |
-| `flow_filestore.go` (new) | `FileFlowStore`: one JSONL file per run under a jailed dir, 0600/0700, process mutex + lock file, CAS on seq, size limit, keep-N prune |
+| `flow_filestore.go` (new) | `FileFlowStore`: one directory per run, one JSON file per checkpoint published atomically (temporary file + hard link that fails if the name exists, so the seq check holds across processes without a lock file), run IDs restricted to `[A-Za-z0-9_-]`, 0600/0700, size limit, keep-N prune. *Changed in PR 2 from "one JSONL file per run + lock file": the hard link gives atomic writes and cross-process conflicts with no stale-lock problem.* |
 | `pause.go` (new) | `Pause`, `PausedError`, `ErrPaused`, `FlowFeedback`, `FlowFeedbackFor`, `PausingApproval` |
 | `hooks.go`, `invoke.go` | keep `*PausedError` through `callHook`; abort the Kickoff on pause like on a delegated block |
 | `event.go` | `flow_checkpointed`, `flow_paused`, `flow_resumed` |
@@ -193,7 +193,7 @@ func PausingApproval(reason func(t *ToolInvocation) string) ApproveFunc
 | PR | Content |
 |---|---|
 | **PR 1** | `FlowStore`, `MemoryFlowStore`, checkpoints at barriers, `Resume` for crash/cancel/failure, fingerprint, events |
-| **PR 2** | `FileFlowStore` (JSONL, jail, perms, CAS, prune, pagination, size cap, fuzz) |
+| **PR 2** | `FileFlowStore` (file per checkpoint, atomic publish, perms, CAS, prune, pagination, size cap, fuzz) |
 | **PR 3** | `Pause`, `PausedError`, `FlowFeedback`, `PausingApproval`, hook/Kickoff integration, `examples/flow_approval` |
 | **PR 4** | docs (`flows.md`, `hooks.md`, `concurrency.md`, README, SECURITY) EN/PT, CHANGELOG v1.4.0, decisions, marketing |
 
@@ -205,7 +205,7 @@ func PausingApproval(reason func(t *ToolInvocation) string) ApproveFunc
 |---|---|---|---|
 | **D-P1** | Checkpoint granularity | At every barrier (after each wave) plus the initial state | Per step (parallel steps share `S`, so a mid-wave snapshot is not consistent); only on pause (no crash recovery) |
 | **D-P2** | State encoding | `encoding/json` of `S` (exported fields only; documented) | `encoding/gob`; a user codec interface (can be added later without breaking) |
-| **D-P3** | Stores in core | `FlowStore` interface + memory + JSONL file store | SQLite (needs a cgo or external driver — breaks P-DEPS) |
+| **D-P3** | Stores in core | `FlowStore` interface + memory + file store | SQLite (needs a cgo or external driver — breaks P-DEPS) |
 | **D-P4** | Run identity | Run ID = the run's `KickoffID`, returned in `FlowResult.RunID` / `PausedError` | Caller-chosen id (can be added as an option later) |
 | **D-P5** | Resuming a paused step | Re-run the step from its start with feedback in ctx; steps must be idempotent up to the pause | Continuations (not possible in Go without keeping the goroutine alive) |
 | **D-P6** | Pause from inside a crew | A `*PausedError` from a hook/approver stops the Kickoff (tool not run), like a delegated block; distinct from `ErrBlocked` | Treat pause as a block (loses the "resume later" meaning) |
@@ -215,6 +215,10 @@ func PausingApproval(reason func(t *ToolInvocation) string) ApproveFunc
 | **D-P10** | Concurrent resumes | Optimistic: `Save` requires `seq = last + 1`, else `ErrFlowConflict`; at-least-once step execution documented | Distributed lock in the interface (too much for a library) |
 | **D-P11** | Store failure | Fail the run (`ErrFlowStore`) | Log and continue (silently not durable) |
 | **D-P12** | History API | `Load(runID, seq)` + `History(runID, after, limit)`, read-only; file store `WithFlowKeep(n)` prune | Full query API (filters by status/time) — later |
+
+### 9.1 Review fixes (2026-12-12, PR #74)
+
+A code and security review of PRs #73/#74 before PR 3 led to: each save bounded by `FlowSaveTimeout` (30 s) while still ignoring the run's cancellation; a step/ctx error joined to a final store error; stale `.tmp-*` files (full checkpoints) removed after an hour; store error paths relative to the root; `Load` refusing non-regular files like the listing does; a length-prefixed graph fingerprint; tests for concurrent resumes of one run (`ErrFlowConflict`, at-least-once) and for the hard-link conflict inside `Save`.
 
 ---
 

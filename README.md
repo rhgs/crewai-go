@@ -91,7 +91,7 @@
 - 🌊 **Streaming** — optional `StreamingLLM` + `Crew.WithStream` for final-answer token deltas (ReAct/native no-tools); Task/Agent demux on Async waves.
 - 🧮 **Token usage** — provider-reported tokens (input, output, cache, reasoning) per task, agent and crew on every call path, streaming included.
 - 🪝 **Execution hooks** — intercept every model and tool call to observe, edit or block it: tool approval, prompt redaction, response filters. Fail-closed.
-- 🔀 **Flows** — typed `Flow[S]` event-driven runner (`Start` / `Listen` / `Router`) that composes crews as steps without replacing Sequential/Hierarchical/Staged.
+- 🔀 **Flows** — typed `Flow[S]` event-driven runner (`Start` / `Listen` / `Router`) that composes crews as steps without replacing Sequential/Hierarchical/Staged; optional checkpoints and `Resume` after a crash or deploy.
 - 📊 **Lifecycle events** — `WithEvents` / `CrewEvent` metadata telemetry (llm_call, react turns, repairs) alongside Progress.
 - ✅ **Testable** — mock LLM included; ~90% core coverage.
 
@@ -650,8 +650,21 @@ res, err := f.Run(ctx, MyState{})
 ```
 
 Contracts: library does not lock `S`; parallel traces fold by registration
-order; concurrent `Run` returns `ErrFlowRunning`. Details in
-[`docs/flows.md`](docs/flows.md). Offline demo: `examples/flows_research`.
+order; concurrent `Run` returns `ErrFlowRunning`.
+
+With a store, a flow saves a checkpoint at every barrier and can be resumed
+after a crash, a deploy or a cancellation, in this or another process:
+
+```go
+store, _ := crewai.OpenFileFlowStore("/var/lib/myapp/flows")
+res, err := f.WithStore(store).Run(ctx, MyState{})
+// later: f.Resume(ctx, res.RunID)
+```
+
+Steps that finished are not run again; steps should be idempotent, because
+a step interrupted mid-way runs again. Details in
+[`docs/flows.md`](docs/flows.md#checkpoints-and-resume). Offline demos:
+`examples/flows_research`, `examples/flow_resume`.
 
 ## Progress & warnings
 
@@ -735,6 +748,7 @@ Run the included examples:
 ```bash
 go run ./examples/custom_llm     # offline, no API key
 go run ./examples/flows_research # Flow[S] Start/Listen/Router (offline)
+go run ./examples/flow_resume    # Flow checkpoints + Resume from disk (offline)
 go run ./examples/ollama         # local Ollama (or OLLAMA_CLOUD=1)
 go run ./examples/streaming     # WithStream deltas (offline mock)
 go run ./examples/hooks          # redact / block / approve hooks (offline mock)

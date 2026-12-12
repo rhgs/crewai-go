@@ -140,6 +140,14 @@ user state (D-F5); put a mutex on fields that concurrent steps write.
 Cancellation is checked at the **next barrier** (D-F11), not mid-step.
 See [Flows](flows.md).
 
+With a store, checkpoints are taken only at barriers, when no step is
+running, so the saved `S` is consistent without locking it (D-P1). Resumed
+steps run **at least once**: a step interrupted by a crash runs again, and
+two processes resuming the same run both run steps until one fails to save
+with `ErrFlowConflict` (D-P10). `FileFlowStore` is safe to share between
+processes; `Resume` on one `*Flow` is single-flight with `Run`
+(`ErrFlowRunning`).
+
 ## Practical recipes
 
 ```go

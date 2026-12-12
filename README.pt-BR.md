@@ -92,7 +92,7 @@
 - 🌊 **Streaming** — `StreamingLLM` opcional + `Crew.WithStream` para deltas de tokens da resposta final (ReAct/native sem tools); demux Task/Agent em waves Async.
 - 🧮 **Uso de tokens** — tokens reportados pelo provider (entrada, saída, cache, reasoning) por tarefa, agente e crew em todo caminho de chamada, inclusive streaming.
 - 🪝 **Hooks de execução** — interceptam toda chamada ao modelo e às tools para observar, editar ou bloquear: aprovação de tools, redação de prompts, filtro de respostas. Fail-closed.
-- 🔀 **Flows** — runner event-driven tipado `Flow[S]` (`Start` / `Listen` / `Router`) que compõe crews como steps sem substituir Sequential/Hierarchical/Staged.
+- 🔀 **Flows** — runner event-driven tipado `Flow[S]` (`Start` / `Listen` / `Router`) que compõe crews como steps sem substituir Sequential/Hierarchical/Staged; checkpoints opcionais e `Resume` depois de um crash ou deploy.
 - 📊 **Eventos de lifecycle** — `WithEvents` / `CrewEvent` telemetria de metadados (llm_call, turns ReAct, repairs) junto com Progress.
 - ✅ **Testável** — LLM mock incluído; ~90% de cobertura no núcleo.
 
@@ -646,9 +646,22 @@ res, err := f.Run(ctx, MyState{})
 ```
 
 Contratos: a lib não trava `S`; traces paralelos fazem fold por ordem de
-registro; `Run` concorrente devolve `ErrFlowRunning`. Detalhes em
-[`docs/pt-BR/flows.md`](docs/pt-BR/flows.md). Demo offline:
-`examples/flows_research`.
+registro; `Run` concorrente devolve `ErrFlowRunning`.
+
+Com um store, o flow salva um checkpoint em toda barreira e pode ser
+retomado depois de um crash, um deploy ou um cancelamento, neste ou em
+outro processo:
+
+```go
+store, _ := crewai.OpenFileFlowStore("/var/lib/myapp/flows")
+res, err := f.WithStore(store).Run(ctx, MyState{})
+// depois: f.Resume(ctx, res.RunID)
+```
+
+Passos que terminaram não rodam de novo; os passos devem ser idempotentes,
+porque um passo interrompido no meio roda de novo. Detalhes em
+[`docs/pt-BR/flows.md`](docs/pt-BR/flows.md#checkpoints-e-retomada). Demos
+offline: `examples/flows_research`, `examples/flow_resume`.
 
 ## Progresso e warnings
 
@@ -734,6 +747,7 @@ Execute os exemplos incluídos:
 ```bash
 go run ./examples/custom_llm     # offline, sem chave
 go run ./examples/flows_research # Flow[S] Start/Listen/Router (offline)
+go run ./examples/flow_resume    # checkpoints de Flow + Resume do disco (offline)
 go run ./examples/ollama         # Ollama local (ou OLLAMA_CLOUD=1)
 go run ./examples/streaming     # deltas WithStream (mock offline)
 go run ./examples/hooks          # hooks de redação / bloqueio / aprovação (mock offline)

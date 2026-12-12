@@ -3,6 +3,7 @@ package crewai
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"maps"
 	"slices"
@@ -351,6 +352,7 @@ func (f *Flow[S]) execute(ctx context.Context, index map[string]int, r *flowRun[
 		RunID:    r.id,
 		Seq:      r.seq,
 	}
+	runErrBeforeStore := runErr
 	if storeErr != nil {
 		// Fail closed even with continue-on-error: the run is no longer
 		// durable (D-P11).
@@ -362,6 +364,10 @@ func (f *Flow[S]) execute(ctx context.Context, index map[string]int, r *flowRun[
 	}
 	emitEvent(ctx, ev)
 	if storeErr != nil {
+		// Keep the step or ctx error too, so errors.Is still finds it.
+		if prev := runErrBeforeStore; prev != nil {
+			return res, errors.Join(storeErr, prev)
+		}
 		return res, storeErr
 	}
 	if f.continueOnError {
@@ -370,8 +376,16 @@ func (f *Flow[S]) execute(ctx context.Context, index map[string]int, r *flowRun[
 	return res, runErr
 }
 
+// FlowSaveTimeout bounds one FlowStore.Save. Saves ignore cancellation of
+// the run's ctx, so an interrupted run still records where it stopped, but
+// a store that hangs cannot keep Run or Resume from returning.
+const FlowSaveTimeout = 30 * time.Second
+
+// flowSaveTimeout is FlowSaveTimeout; tests shorten it.
+var flowSaveTimeout = FlowSaveTimeout
+
 // checkpoint saves the run as checkpoint r.seq+1 when a store is set. The
-// save ignores ctx cancellation, so an interrupted run still records where
+// save ignores ctx cancellation (bounded by FlowSaveTimeout), so an interrupted run still records where
 // it stopped.
 func (f *Flow[S]) checkpoint(ctx context.Context, r *flowRun[S], status FlowRunStatus, usage Usage) error {
 	if f.store == nil {
@@ -409,7 +423,9 @@ func (f *Flow[S]) checkpoint(ctx context.Context, r *flowRun[S], status FlowRunS
 		Errors:      errs,
 		Usage:       usage,
 	}
-	if err := f.store.Save(context.WithoutCancel(ctx), cp); err != nil {
+	saveCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), flowSaveTimeout)
+	defer cancel()
+	if err := f.store.Save(saveCtx, cp); err != nil {
 		return errFlowStore("save", err)
 	}
 	r.seq = cp.Seq

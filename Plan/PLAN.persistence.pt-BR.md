@@ -2,7 +2,7 @@
 
 > **Idiomas:** [English](PLAN.persistence.md) · **Português** (atual)
 
-> **Status:** **Planejado** — alvo **v1.4.0**; decisões confirmadas em 2026-12-12, implementação começando pelo PR 1.
+> **Status:** **Em andamento** — alvo **v1.4.0**. PR 1 checkpoints + `Resume` #73 (mergeado), PR 2 `FileFlowStore` #74 com docs e `examples/flow_resume`; PR 3 pausa em seguida.
 > **Decisões:** D-P1–D-P12 **confirmadas** (2026-12-12, §9).
 > **Relacionados:** `flow.go` (`Flow[S]`, ondas e barreiras), `filestore.go` (store JSONL, 0600/0700, lock), `internal/pathjail` (jail de diretório), `hooks.go` (`RequireApproval`, `ApproveFunc`, fail-closed), `invoke.go` (`toolRun.Abort`, como um erro interrompe um Kickoff), `usage.go` (`UsageCollector`), `event.go` (`KickoffID`, eventos).
 > **Referência upstream:** CrewAI Python 1.15.46–1.15.51 (lido em 2026-12-11): `Flow.install_persistence` (backend ligado depois), pausa para aprovação antes de tools listadas (exige armazenamento persistente do flow), "approval stand-in" com motivo ao retomar, histórico de estado paginado e só leitura em SQLite, busca de estado histórico por id de linha, retenção com prune de checkpoints.
@@ -38,7 +38,7 @@
 1. **Checkpoint** de um flow em toda barreira num `FlowStore` plugável, e **retomada** de uma execução interrompida (crash, cancelamento, falha) a partir da última barreira.
 2. **Pausa** a partir de qualquer passo — ou de uma aprovação de tool lá dentro de uma crew —, persistência, retorno ao caller e **retomada depois** com a decisão (aprovar/negar + motivo + texto).
 3. **Histórico**: listar os checkpoints de uma execução, paginado e só leitura; carregar um pelo número de sequência.
-4. Stores embutidos sem dependências: em memória e em arquivo (JSONL). O usuário pluga SQL/Redis/S3 pela interface.
+4. Stores embutidos sem dependências: em memória e em arquivo (um arquivo JSON por checkpoint). O usuário pluga SQL/Redis/S3 pela interface.
 5. Nenhuma mudança de comportamento quando não há store.
 
 ---
@@ -155,7 +155,7 @@ func PausingApproval(reason func(t *ToolInvocation) string) ApproveFunc
 |---|---|
 | `flow.go` | opção de store, checkpoint nas barreiras, `Resume`, tratamento de pausa, `FlowResult.RunID/Seq/Paused` |
 | `flow_store.go` (novo) | `FlowStore`, `FlowCheckpoint`, status, erros, `MemoryFlowStore`, fingerprint |
-| `flow_filestore.go` (novo) | `FileFlowStore`: um arquivo JSONL por execução num diretório com jail, 0600/0700, mutex de processo + arquivo de lock, CAS no seq, limite de tamanho, prune keep-N |
+| `flow_filestore.go` (novo) | `FileFlowStore`: um diretório por execução, um arquivo JSON por checkpoint publicado de forma atômica (arquivo temporário + hard link que falha se o nome existe, então a checagem de seq vale entre processos sem arquivo de lock), run IDs restritos a `[A-Za-z0-9_-]`, 0600/0700, limite de tamanho, prune keep-N. *Mudou no PR 2 de "um JSONL por execução + arquivo de lock": o hard link dá escrita atômica e conflito entre processos sem o problema de lock órfão.* |
 | `pause.go` (novo) | `Pause`, `PausedError`, `ErrPaused`, `FlowFeedback`, `FlowFeedbackFor`, `PausingApproval` |
 | `hooks.go`, `invoke.go` | manter o `*PausedError` no `callHook`; interromper o Kickoff na pausa como num bloqueio delegado |
 | `event.go` | `flow_checkpointed`, `flow_paused`, `flow_resumed` |
@@ -193,7 +193,7 @@ func PausingApproval(reason func(t *ToolInvocation) string) ApproveFunc
 | PR | Conteúdo |
 |---|---|
 | **PR 1** | `FlowStore`, `MemoryFlowStore`, checkpoints nas barreiras, `Resume` para crash/cancelamento/falha, fingerprint, eventos |
-| **PR 2** | `FileFlowStore` (JSONL, jail, permissões, CAS, prune, paginação, limite de tamanho, fuzz) |
+| **PR 2** | `FileFlowStore` (arquivo por checkpoint, publicação atômica, permissões, CAS, prune, paginação, limite de tamanho, fuzz) |
 | **PR 3** | `Pause`, `PausedError`, `FlowFeedback`, `PausingApproval`, integração com hooks/Kickoff, `examples/flow_approval` |
 | **PR 4** | docs (`flows.md`, `hooks.md`, `concurrency.md`, README, SECURITY) EN/PT, CHANGELOG v1.4.0, decisões, marketing |
 
@@ -205,7 +205,7 @@ func PausingApproval(reason func(t *ToolInvocation) string) ApproveFunc
 |---|---|---|---|
 | **D-P1** | Granularidade do checkpoint | Em toda barreira (depois de cada onda) mais o estado inicial | Por passo (passos paralelos compartilham `S`, então um snapshot no meio da onda não é consistente); só na pausa (sem recuperação de crash) |
 | **D-P2** | Codificação do estado | `encoding/json` de `S` (só campos exportados; documentado) | `encoding/gob`; uma interface de codec do usuário (pode entrar depois sem quebrar) |
-| **D-P3** | Stores no núcleo | Interface `FlowStore` + store em memória + store em arquivo JSONL | SQLite (exige driver cgo ou externo — quebra o P-DEPS) |
+| **D-P3** | Stores no núcleo | Interface `FlowStore` + store em memória + store em arquivo | SQLite (exige driver cgo ou externo — quebra o P-DEPS) |
 | **D-P4** | Identidade da execução | Run ID = o `KickoffID` da execução, devolvido em `FlowResult.RunID` / `PausedError` | Id escolhido pelo caller (pode virar opção depois) |
 | **D-P5** | Retomar um passo pausado | Rodar o passo de novo desde o início com o feedback no ctx; os passos precisam ser idempotentes até a pausa | Continuations (impossível em Go sem manter a goroutine viva) |
 | **D-P6** | Pausa de dentro de uma crew | Um `*PausedError` de um hook/aprovador para o Kickoff (a tool não roda), como um bloqueio delegado; distinto de `ErrBlocked` | Tratar pausa como bloqueio (perde o sentido de "retomar depois") |
@@ -215,6 +215,10 @@ func PausingApproval(reason func(t *ToolInvocation) string) ApproveFunc
 | **D-P10** | Retomadas concorrentes | Otimista: `Save` exige `seq = último + 1`, senão `ErrFlowConflict`; execução de passo pelo menos uma vez, documentada | Lock distribuído na interface (demais para uma biblioteca) |
 | **D-P11** | Falha do store | Faz a execução falhar (`ErrFlowStore`) | Registrar e continuar (deixa de ser durável em silêncio) |
 | **D-P12** | API de histórico | `Load(runID, seq)` + `History(runID, after, limit)`, só leitura; prune `WithFlowKeep(n)` no store em arquivo | API de consulta completa (filtros por status/tempo) — depois |
+
+### 9.1 Correções da revisão (2026-12-12, PR #74)
+
+Uma revisão de código e segurança dos PRs #73/#74 antes do PR 3 trouxe: cada salvamento com limite de `FlowSaveTimeout` (30 s), ainda ignorando o cancelamento da execução; erro de passo/ctx somado a um erro final do store; arquivos `.tmp-*` antigos (checkpoints completos) apagados depois de uma hora; caminhos relativos à raiz nos erros do store; `Load` recusando o que não é arquivo regular, como a listagem já fazia; impressão digital do grafo com prefixo de tamanho; testes de retomadas concorrentes da mesma execução (`ErrFlowConflict`, pelo menos uma vez) e do conflito do hard link dentro do `Save`.
 
 ---
 

@@ -3,13 +3,13 @@ package crewai
 import (
 	"context"
 	"crypto/sha256"
+	"encoding/binary"
 	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"fmt"
 	"maps"
 	"slices"
-	"strconv"
 	"sync"
 	"time"
 )
@@ -231,19 +231,25 @@ func parseFlowStatus(s string) (flowStatus, error) {
 // fingerprint identifies the step graph (D-P9): names, kinds, start marks
 // and deps, in registration order. Step function bodies are not part of it.
 func (f *Flow[S]) fingerprint() string {
+	// Every field is length-prefixed, so no step name can make two
+	// different graphs encode the same way.
 	h := sha256.New()
+	var buf [binary.MaxVarintLen64]byte
+	num := func(n int) { h.Write(buf[:binary.PutUvarint(buf[:], uint64(n))]) }
+	str := func(s string) { num(len(s)); h.Write([]byte(s)) }
+	num(len(f.nodes))
 	for _, n := range f.nodes {
-		h.Write([]byte(n.name))
-		h.Write([]byte{0, byte(n.kind)})
+		str(n.name)
+		num(int(n.kind))
+		start := 0
 		if n.start {
-			h.Write([]byte{1})
+			start = 1
 		}
-		h.Write([]byte(strconv.Itoa(len(n.deps))))
+		num(start)
+		num(len(n.deps))
 		for _, d := range n.deps {
-			h.Write([]byte{0})
-			h.Write([]byte(d))
+			str(d)
 		}
-		h.Write([]byte{0xff})
 	}
 	return hex.EncodeToString(h.Sum(nil))
 }

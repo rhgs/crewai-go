@@ -36,6 +36,7 @@
 | **D-F/T/Y/X\*** | P3 trains | `PLAN.p3-flows-tools-yaml-training.md` |
 | **D-U\*** | Token usage accounting | `PLAN.usage.md` |
 | **D-H\*** | Execution hooks | `PLAN.hooks.md` |
+| **D-P\*** | Flow persistence, checkpoints, pause/resume | `PLAN.persistence.md` |
 | **P-\*** | Standing product choices (roadmap §7) | `PLAN.md` |
 
 Open implementation spikes use **O-\*** in epic plans; promote to a **D-\*** when closed.
@@ -322,6 +323,29 @@ Source: [`PLAN.hooks.md`](PLAN.hooks.md) §9 (§9.2 implementation details, §9.
 
 ---
 
+## 7E. Flow persistence (D-P1–D-P12) — closed 2026-12-12 · v1.4.0 (in progress)
+
+Source: [`PLAN.persistence.md`](PLAN.persistence.md) §9. PRs #72 (plan), #73 (checkpoints + `Resume`), #74 (`FileFlowStore`); D-P5–D-P8 ship with PR 3 (pause).
+
+| ID | Question | Choice | Alternative rejected | Status | Shipped | Notes |
+|----|----------|--------|----------------------|--------|---------|-------|
+| **D-P1** | Checkpoint granularity | At every barrier (after each wave) plus the initial state | Per step (parallel steps share `S`, so a mid-wave snapshot is not consistent); only on pause (no crash recovery) | closed | PR #73 | |
+| **D-P2** | State encoding | `encoding/json` of `S` (exported fields only; documented) | `encoding/gob`; a user codec interface (can be added later without breaking) | closed | PR #73 | |
+| **D-P3** | Stores in core | `FlowStore` interface + memory + file store | SQLite (needs a cgo or external driver — breaks P-DEPS) | closed | PRs #73, #74 | |
+| **D-P4** | Run identity | Run ID = the run's `KickoffID`, returned in `FlowResult.RunID` / `PausedError` | Caller-chosen id (can be added as an option later) | closed | PR #73 | |
+| **D-P5** | Resuming a paused step | Re-run the step from its start with feedback in ctx; steps must be idempotent up to the pause | Continuations (not possible in Go without keeping the goroutine alive) | closed | v1.4.0 (planned) | |
+| **D-P6** | Pause from inside a crew | A `*PausedError` from a hook/approver stops the Kickoff (tool not run), like a delegated block; distinct from `ErrBlocked` | Treat pause as a block (loses the "resume later" meaning) | closed | v1.4.0 (planned) | |
+| **D-P7** | Crew progress before a pause | Re-run the crew from scratch on resume; approvals are found by key | Task-level output cache inside the checkpoint (later, own plan) | closed | v1.4.0 (planned) | |
+| **D-P8** | Feedback shape | `FlowFeedback{Key, Approved, Reason, Text}` matched by pause key, several per resume | Free-form `map[string]any`; one feedback per run | closed | v1.4.0 (planned) | |
+| **D-P9** | Graph changes between runs | Fingerprint (names, kinds, deps) must match, else `ErrFlowMismatch`; state migrations are the app's job | Best-effort resume of matching names (silent wrong results) | closed | PR #73 | |
+| **D-P10** | Concurrent resumes | Optimistic: `Save` requires `seq = last + 1`, else `ErrFlowConflict`; at-least-once step execution documented | Distributed lock in the interface (too much for a library) | closed | PRs #73, #74 | |
+| **D-P11** | Store failure | Fail the run (`ErrFlowStore`) | Log and continue (silently not durable) | closed | PR #73 | |
+| **D-P12** | History API | `Load(runID, seq)` + `History(runID, after, limit)`, read-only; file store `WithFlowKeep(n)` prune | Full query API (filters by status/time) — later | closed | PRs #73, #74 | |
+
+**Implementation note (PR #74):** the file store writes one JSON file per checkpoint published with a hard link instead of one JSONL file per run plus a lock file; the seq check (D-P10) then holds across processes with no lock to go stale.
+
+---
+
 ## 8. Standing product choices (P-*)
 
 Roadmap-level choices not owned by a single epic table. Update when product direction changes.
@@ -342,7 +366,7 @@ Roadmap-level choices not owned by a single epic table. Update when product dire
 
 Deferred / open items with unblock conditions and pre-allocated IDs: [`PLAN.deferred-backlog.md`](PLAN.deferred-backlog.md) ([PT](PLAN.deferred-backlog.pt-BR.md)).
 
-Nothing in D1–D7, D-M\*, D-A\*, G\*, D-S\*, D-C\*, D-J\*, **D-F1–D-F12**, **D-T1–D-T10**, **D-Y1–D-Y10**, **D-X1–D-X8**, **D-U1–D-U10**, **D-H1–D-H12** is open for re-litigation without a new ID.
+Nothing in D1–D7, D-M\*, D-A\*, G\*, D-S\*, D-C\*, D-J\*, **D-F1–D-F12**, **D-T1–D-T10**, **D-Y1–D-Y10**, **D-X1–D-X8**, **D-U1–D-U10**, **D-H1–D-H12**, **D-P1–D-P12** is open for re-litigation without a new ID.
 
 | ID | Topic | Status | Next step |
 |----|-------|--------|-----------|
@@ -379,6 +403,7 @@ When closing an open item: move it into the right section table, set **Status=cl
 | 2026-09-20 | **P-M5** shipped: `recall_memory` / `remember` + `EnableMemoryTools`; D-MT1–D-MT5 **Shipped** filled. |
 | 2026-09-20 | **P-A5** shipped as **D-A7**: `DAG` aliases Sequential; `WithAsyncAll`; JSON `"dag"` maps to Sequential. |
 | 2026-12-11 | Backfill: **D-U1–D-U10** (token usage, closed 2026-12-04, shipped v1.2.0) and **D-H1–D-H12** (execution hooks, closed 2026-12-04, shipped v1.3.0, review fixes PR #70). |
+| 2026-12-12 | **D-P1–D-P12** (Flow persistence) confirmed; D-P1–D-P4 and D-P9–D-P12 shipped in PRs #73/#74, D-P5–D-P8 with the pause PR. |
 
 ---
 

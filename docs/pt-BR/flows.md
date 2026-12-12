@@ -42,10 +42,123 @@ Assinatura de router: `func(ctx context.Context, state *S) ([]string, error)`.
 | Cancel | `ctx` é checado na próxima barreira — steps em voo não são hard-killed (D-F11). |
 | Single-flight | `Run` concorrente no mesmo `*Flow` devolve `ErrFlowRunning` (D-F9). |
 | Ciclos | Detectados antes de qualquer step (`ErrFlowCycle`). |
-| Eventos | `flow_started`, `flow_step_started`, `flow_step_completed`, `flow_completed` — só metadados (D-F7 / D-C4). |
+| Eventos | `flow_started`, `flow_step_started`, `flow_step_completed`, `flow_completed` e, com store, `flow_checkpointed` / `flow_resumed` — só metadados (D-F7 / D-C4). |
+| Persistência | Opcional: `WithStore` faz checkpoint em toda barreira; `Resume` continua uma execução (D-P1–D-P12). Veja abaixo. |
 
 `FlowResult.Steps` é o trace do fold da barreira (ordem de registro,
 incluindo branches skipped do router). `FlowResult.Errors` só preenche com
 `WithFlowContinueOnError`.
 
-Demo offline: `examples/flows_research`.
+## Checkpoints e retomada
+
+Anexe um `FlowStore` e o flow salva um **checkpoint** em toda barreira: o
+estado, o status de cada passo, as seleções dos routers, os traces, os
+erros redigidos e o uso de tokens. Se o processo cai, é reimplantado, ou a
+execução é cancelada ou falha, o `Resume` continua do último checkpoint em
+vez de recomeçar.
+
+```go
+store, err := crewai.OpenFileFlowStore("/var/lib/myapp/flows", crewai.WithFlowKeep(50))
+if err != nil { ... }
+f := crewai.NewFlow[MyState]().WithStore(store).
+    Start("research", stepResearch).
+    Listen("write", stepWrite, "research")
+
+res, err := f.Run(ctx, MyState{})
+// Depois, talvez em outro processo, com os mesmos passos registrados:
+res, err = f.Resume(ctx, res.RunID)
+```
+
+- **Quando:** um checkpoint do estado inicial, um depois de cada barreira
+  e um final com o status da execução: `completed`, `failed` (erro
+  fail-fast) ou `interrupted` (ctx cancelado). Uma execução cujo último
+  checkpoint ainda está `running` caiu. `FlowResult.RunID` identifica a
+  execução e `FlowResult.Seq` é o último checkpoint dela.
+- **O que retoma:** passos que terminaram não rodam de novo. Passos
+  pendentes, em andamento no crash, que falharam ou foram pulados rodam de
+  novo. As seleções dos routers são mantidas, e o `FlowResult.Usage`
+  inclui o uso registrado antes da retomada. O `FlowResult.Duration` cobre
+  só a parte retomada.
+- **O que é recusado:** o `Resume` devolve `ErrFlowNoStore` sem store, um
+  erro que casa com `ErrFlowNotFound` para uma execução desconhecida,
+  `ErrFlowMismatch` quando o grafo de passos mudou (nomes, tipos, marcas de
+  início, deps ou a ordem deles) e `ErrFlowCompleted` para uma execução
+  concluída. Mudar o que um passo *faz* é permitido; migrar estado antigo é
+  responsabilidade do app.
+- **Fail-closed:** se um checkpoint não pode ser salvo, a execução falha
+  com um erro que casa com `ErrFlowStore`, mesmo com
+  `WithFlowContinueOnError`; um erro de passo ou de ctx da mesma execução
+  vai junto, então `errors.Is` ainda acha os dois. Um estado que não pode
+  ser codificado faz a execução falhar antes de qualquer passo rodar. Os
+  salvamentos ignoram o cancelamento do ctx da execução, para que uma
+  execução interrompida ainda registre onde parou, mas cada salvamento
+  tem o limite de `FlowSaveTimeout` (30 s): um store que trava não impede
+  o `Run` ou o `Resume` de voltar.
+
+### Codificação do estado
+
+O estado é salvo com `encoding/json` e decodificado num `S` novo na
+retomada. Só os campos exportados sobrevivem; os não exportados (inclusive
+um `sync.Mutex`) começam no valor zero, o que serve para um mutex. Canais,
+funções e ciclos não podem ser codificados. Mantenha credenciais fora de
+`S`: os checkpoints são guardados como estão.
+
+### Passos idempotentes
+
+Um passo interrompido por um crash, ou cuja barreira nunca foi salva,
+**roda de novo** na retomada: a execução é pelo menos uma vez. Dois
+processos retomando a mesma execução ao mesmo tempo também rodam passos
+até um deles não conseguir salvar (`ErrFlowConflict`). Escreva os passos
+de modo que rodar duas vezes seja seguro: confira o estado antes de agir,
+use chaves de idempotência em chamadas externas, ou registre o efeito em
+`S` e pule-o quando já estiver lá.
+
+### Stores
+
+| Store | Uso |
+|---|---|
+| `NewMemoryFlowStore()` | Testes, e execuções que só precisam sobreviver a um cancelamento dentro de um processo. Cresce sem limite. |
+| `OpenFileFlowStore(dir, opts...)` | Durável, só stdlib. `{dir}/{runID}/0000000001.json`, um arquivo por checkpoint. |
+| Seu próprio `FlowStore` | SQL, Redis, object storage, criptografia. Implemente `Save` / `Load` / `History`. |
+
+Detalhes do `FileFlowStore`:
+
+- Cada checkpoint é escrito num arquivo temporário, gravado em disco e
+  publicado com um hard link que falha se o nome já existe. Leitores nunca
+  veem um arquivo pela metade, e dois processos compartilhando o diretório
+  não conseguem salvar o mesmo checkpoint. O sistema de arquivos precisa
+  suportar hard links.
+- Diretórios novos são criados com 0700 e arquivos com 0600; um diretório
+  existente mantém o modo dele. Os run IDs são limitados a
+  `[A-Za-z0-9_-]`.
+- Arquivos temporários deixados por um escritor que morreu antes de
+  publicar são apagados pelo próximo salvamento quando têm mais de uma
+  hora.
+- As mensagens de erro mostram caminhos relativos ao diretório do store.
+- `WithFlowKeep(n)` mantém os últimos `n` checkpoints de cada execução.
+  `WithFlowMaxCheckpointBytes(n)` (padrão 8 MiB) limita um checkpoint, ao
+  salvar e antes de decodificar ao carregar.
+
+Um store próprio precisa fazer o `Save` falhar com um erro que case com
+`ErrFlowConflict` a menos que o `Seq` do checkpoint seja exatamente o
+último salvo mais um: é essa checagem que impede dois escritores de se
+intercalarem.
+
+### Histórico
+
+```go
+page, err := store.History(ctx, runID, 0, 50) // checkpoints depois do seq 0, do mais antigo
+cp, err := store.Load(ctx, runID, 3)          // um checkpoint; seq <= 0 é o último
+```
+
+O histórico é só leitura e paginado por `Seq` (limite padrão 50, máximo
+500).
+
+### Eventos
+
+O `flow_checkpointed` segue cada checkpoint salvo (attrs `seq`, `status`).
+Uma execução retomada emite `flow_started` e depois `flow_resumed` (attrs
+`seq`, `status` do checkpoint de onde retomou), com o mesmo `KickoffID` da
+execução original.
+
+Demos offline: `examples/flows_research`, `examples/flow_resume`.
