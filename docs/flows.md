@@ -217,7 +217,10 @@ the approver. Build the crew inside the step: on resume it runs again from
 the start (tasks before the tool call run again too), and when the model
 asks for the same call (same agent, task, tool and input) the decision is
 found by its key. Approved, the tool runs; denied, the model sees
-`Tool "publish" blocked: not approved: <reason>` and continues.
+`Tool "publish" blocked: not approved: <reason>` and continues. A decision
+covers **one call**: if the agent makes the same call again in the same
+step run, it pauses again with a new key (`<key>#2`). A flow run inside a
+step does not see its parent's feedback.
 
 `flow_paused` reports each pause (Task is the step; attrs `key` and the
 redacted `reason`, never the detail), and `flow_completed` carries

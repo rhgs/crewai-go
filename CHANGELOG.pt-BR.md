@@ -36,7 +36,8 @@ segue o [Versionamento Semantico](https://semver.org/lang/pt-BR/).
   com ele (`FlowFeedbackFor`). `PausingApproval` é um `ApproveFunc` para o
   `RequireApproval` que pausa em vez de esperar: a tool não roda, o
   Kickoff para (também vindo de um coworker delegado ou do gerente) e a
-  decisão é achada por uma chave derivada da chamada. Pausa não é
+  decisão é achada por uma chave derivada da chamada; cada decisão vale
+  para uma chamada (uma chamada idêntica repetida pausa de novo). Pausa não é
   bloqueio: sem `hook_blocked`, nada chega ao modelo. Evento `flow_paused`.
 - **Mudou:** um `ApproveFunc` que retorna `*BlockedError` agora bloqueia
   com o próprio motivo, em vez de "approval failed".

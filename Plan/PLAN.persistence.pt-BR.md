@@ -227,7 +227,7 @@ Uma revisão de código e segurança dos PRs #73/#74 antes do PR 3 trouxe: cada 
 - Uma retomada sem feedback para uma pausa aberta não roda nem salva nada e retorna `*PausedError` com as pausas ainda abertas (o "pausa de novo" do §4.3).
 - O `callHook` continua embrulhando o erro do hook em `*BlockedError`; a pausa é achada via `Unwrap` (`pausedOf`), o que mantém intacto o caminho fail-closed de todos os outros erros.
 - Uma pausa sem chave faz o passo falhar (nunca poderia ser respondida). Uma falha na mesma onda vence a pausa (`failed`). `WithFlowContinueOnError` continua retornando a pausa.
-- O `PausingApproval` deriva a chave de agente, tarefa, tool e entrada (SHA-256 com prefixo de tamanho). O `RequireApproval` agora mantém o motivo de um `*BlockedError` do próprio aprovador (usado no motivo da negação).
+- O `PausingApproval` deriva a chave de agente, tarefa, tool e entrada (SHA-256 com prefixo de tamanho), mais `#n` para a n-ésima chamada idêntica na mesma execução do passo (contador por execução de passo), então uma aprovação nunca cobre uma chamada repetida. Cada execução de flow põe o próprio feedback no ctx (vazio inclusive), então um flow aninhado não herda as decisões do pai. Os dois vieram de uma revisão de segurança do PR 3. O `RequireApproval` agora mantém o motivo de um `*BlockedError` do próprio aprovador (usado no motivo da negação).
 
 ---
 

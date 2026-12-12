@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"strings"
+	"sync"
 )
 
 // ErrPaused is matched with errors.Is by the error of a run that stopped to
@@ -100,11 +101,42 @@ type FlowFeedback struct {
 
 type feedbackKey struct{}
 
+// contextWithFeedback always sets the value, an empty map included, so a
+// flow run inside a step never sees its parent's decisions.
 func contextWithFeedback(ctx context.Context, fb map[string]FlowFeedback) context.Context {
-	if len(fb) == 0 {
-		return ctx
+	if fb == nil {
+		fb = map[string]FlowFeedback{}
 	}
 	return context.WithValue(ctx, feedbackKey{}, fb)
+}
+
+// approvalCounter numbers identical tool calls within one step run, so
+// each needs its own decision: approving a call once does not approve the
+// same call made again later in the run.
+type approvalCounter struct {
+	mu   sync.Mutex
+	seen map[string]int
+}
+
+type approvalCounterKey struct{}
+
+// contextWithApprovalCounter gives one step run (or one Kickoff outside a
+// flow) fresh call numbers.
+func contextWithApprovalCounter(ctx context.Context) context.Context {
+	return context.WithValue(ctx, approvalCounterKey{}, &approvalCounter{seen: map[string]int{}})
+}
+
+// nextApproval returns the number of this call among identical calls in
+// the current step run: 1 for the first.
+func nextApproval(ctx context.Context, base string) int {
+	c, _ := ctx.Value(approvalCounterKey{}).(*approvalCounter)
+	if c == nil {
+		return 1
+	}
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	c.seen[base]++
+	return c.seen[base]
 }
 
 // FlowFeedbackFor returns the feedback given for key when a paused flow run
@@ -129,13 +161,20 @@ func FlowFeedbackFor(ctx context.Context, key string) (FlowFeedback, bool) {
 //   - without feedback it pauses: the tool does not run, the Kickoff stops
 //     with ErrPaused and the flow saves a paused checkpoint.
 //
-// The pause key is derived from the agent role, the task, the tool and its
-// input, so the same call gets the same decision when the crew runs again
-// on resume. reason builds the text shown to the approver; nil uses
-// "approve <tool>". FlowPause.Detail holds the tool input.
+// The pause key is derived from the agent role, the task, the tool, its
+// input and how many identical calls came before it in the same step run,
+// so the same call gets the same decision when the crew runs again on
+// resume, and a decision covers one call only: the same call made again
+// pauses again with a new key. reason builds the text shown to the
+// approver; nil uses "approve <tool>". FlowPause.Detail holds the tool
+// input.
 func PausingApproval(reason func(t *ToolInvocation) string) ApproveFunc {
 	return func(ctx context.Context, t *ToolInvocation) (bool, error) {
-		key := approvalKey(t)
+		base := approvalKey(t)
+		key := base
+		if n := nextApproval(ctx, base); n > 1 {
+			key = fmt.Sprintf("%s#%d", base, n)
+		}
 		if fb, ok := FlowFeedbackFor(ctx, key); ok {
 			if fb.Approved {
 				return true, nil

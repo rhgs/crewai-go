@@ -227,7 +227,7 @@ A code and security review of PRs #73/#74 before PR 3 led to: each save bounded 
 - A resume missing feedback for an open pause runs and saves nothing and returns `*PausedError` with the pauses still open (§4.3 "pauses again").
 - `callHook` still wraps a hook's error in `*BlockedError`; the pause is found through `Unwrap` (`pausedOf`), which keeps the fail-closed path untouched for every other error.
 - A pause without a key fails the step (it could never be answered). A failure in the same wave wins over a pause (`failed`). `WithFlowContinueOnError` still returns the pause.
-- `PausingApproval` derives the key from agent, task, tool and input (length-prefixed SHA-256). `RequireApproval` now keeps an approver's own `*BlockedError` reason (used for the deny reason).
+- `PausingApproval` derives the key from agent, task, tool and input (length-prefixed SHA-256), plus `#n` for the n-th identical call in the same step run (counter per step run), so one approval never covers a repeated call. Each flow run sets its own feedback on ctx (empty included), so a nested flow does not inherit its parent's decisions. Both came from a security review of PR 3. `RequireApproval` now keeps an approver's own `*BlockedError` reason (used for the deny reason).
 
 ---
 

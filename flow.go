@@ -683,6 +683,7 @@ func (f *Flow[S]) runWave(ctx context.Context, state *S, ready []int) []flowStep
 				}
 			}()
 			node := f.nodes[i]
+			ctx := contextWithApprovalCounter(ctx)
 			emitEvent(ctx, CrewEvent{Type: EventFlowStepStarted, Task: node.name})
 			t0 := time.Now()
 			var err error

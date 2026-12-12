@@ -471,3 +471,62 @@ func TestPausedError(t *testing.T) {
 		t.Fatal("no feedback outside a resumed run")
 	}
 }
+
+// An approval covers one call: the same call made again in the run pauses
+// again with its own key.
+func TestPause_ApprovalIsPerCall(t *testing.T) {
+	ctx := context.Background()
+	var n atomic.Int32
+	f := crewai.NewFlow[approvalState]().WithStore(crewai.NewMemoryFlowStore()).
+		Start("send", func(ctx context.Context, s *approvalState) error {
+			a := crewai.NewAgent("A", "g", "b", mock.New(
+				"Action: send\nAction Input: hi", "Action: send\nAction Input: hi", "Final Answer: sent"))
+			a.WithTools(countingTool("send", &n, nil))
+			c := crewai.NewCrew([]*crewai.Agent{a}, []*crewai.Task{crewai.NewTask("d", "e", a)}).
+				WithHooks(crewai.RequireApproval(nil, crewai.PausingApproval(nil)))
+			_, err := c.Kickoff(ctx, nil)
+			return err
+		})
+	res, err := f.Run(ctx, approvalState{})
+	if !errors.Is(err, crewai.ErrPaused) {
+		t.Fatal(err)
+	}
+	first := res.Paused[0].Key
+	res, err = f.Resume(ctx, res.RunID, crewai.FlowFeedback{Key: first, Approved: true})
+	if !errors.Is(err, crewai.ErrPaused) || n.Load() != 1 || res.Paused[0].Key != first+"#2" {
+		t.Fatalf("second identical call must pause again: %v runs %d %+v", err, n.Load(), res.Paused)
+	}
+	if _, err = f.Resume(ctx, res.RunID, crewai.FlowFeedback{Key: first + "#2", Approved: true}); err != nil {
+		t.Fatal(err)
+	}
+	// The crew ran again from scratch: call 1 (approved) + calls 1 and 2.
+	if n.Load() != 3 {
+		t.Fatalf("runs %d", n.Load())
+	}
+}
+
+func TestPause_NestedFlowDoesNotSeeParentFeedback(t *testing.T) {
+	ctx := context.Background()
+	var innerSaw atomic.Bool
+	inner := crewai.NewFlow[approvalState]().
+		Start("in", func(ctx context.Context, _ *approvalState) error {
+			_, ok := crewai.FlowFeedbackFor(ctx, "k")
+			innerSaw.Store(ok)
+			return nil
+		})
+	outer := crewai.NewFlow[approvalState]().WithStore(crewai.NewMemoryFlowStore()).
+		Start("out", func(ctx context.Context, s *approvalState) error {
+			if _, ok := crewai.FlowFeedbackFor(ctx, "k"); !ok {
+				return crewai.Pause("k", "r")
+			}
+			_, err := inner.Run(ctx, approvalState{})
+			return err
+		})
+	res, _ := outer.Run(ctx, approvalState{})
+	if _, err := outer.Resume(ctx, res.RunID, crewai.FlowFeedback{Key: "k", Approved: true}); err != nil {
+		t.Fatal(err)
+	}
+	if innerSaw.Load() {
+		t.Fatal("nested flow saw the parent's feedback")
+	}
+}

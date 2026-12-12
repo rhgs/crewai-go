@@ -227,7 +227,10 @@ Monte a crew dentro do passo: na retomada ela roda de novo desde o início
 (as tarefas antes da chamada também), e quando o modelo pede a mesma
 chamada (mesmo agente, tarefa, tool e entrada) a decisão é encontrada pela
 chave. Aprovada, a tool roda; negada, o modelo vê
-`Tool "publish" blocked: not approved: <motivo>` e continua.
+`Tool "publish" blocked: not approved: <motivo>` e continua. Uma decisão
+vale para **uma chamada**: se o agente faz a mesma chamada de novo na
+mesma execução do passo, ela pausa de novo com uma chave nova
+(`<chave>#2`). Um flow rodado dentro de um passo não vê o feedback do pai.
 
 `flow_paused` reporta cada pausa (Task é o passo; attrs `key` e o
 `reason` redigido, nunca o detail), e o `flow_completed` leva

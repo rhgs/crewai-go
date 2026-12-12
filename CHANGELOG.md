@@ -35,7 +35,8 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   (`FlowFeedbackFor`). `PausingApproval` is an `ApproveFunc` for
   `RequireApproval` that pauses instead of waiting: the tool does not run,
   the Kickoff stops (also from a delegated coworker or the manager) and the
-  decision is matched by a key derived from the call. A pause is not a
+  decision is matched by a key derived from the call; each decision covers
+  one call (a repeated identical call pauses again). A pause is not a
   block: no `hook_blocked`, nothing reaches the model. Event `flow_paused`.
 - **Changed:** an `ApproveFunc` that returns a `*BlockedError` now blocks
   with its own reason instead of "approval failed".
