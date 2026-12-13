@@ -3,15 +3,8 @@
 Pre-written copy for external channels. None of these are auto-posted —
 they’re drafts you can copy/paste.
 
-**Last updated for v1.3.0** (2026-12-11). Refresh the version, the
+**Last updated for v1.4.0** (2026-12-13). Refresh the version, the
 "what's new" lines and the numbers (examples, coverage) on every release.
-
-**Next release (v1.4.0, in progress):** each file has a *"v1.4.0 —
-use when released"* block about Flow checkpoints and resume (on `main`, not
-released yet). When v1.4.0 ships, fold those lines into the main draft,
-change the version and release links, and bump the example count to 32
-(`flow_resume`, `flow_approval`). The blocks cover both checkpoints/resume
-and pause for long human approvals (PR 3).
 
 | File | Channel |
 |------|---------|

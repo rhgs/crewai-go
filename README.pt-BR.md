@@ -806,7 +806,19 @@ go run ./examples/xai_oauth
 | Plano / Roadmap | [PT](Plan/PLAN.pt-BR.md) | [EN](Plan/PLAN.md) |
 | Política de segurança | [PT](SECURITY.pt-BR.md) | [EN](SECURITY.md) |
 
-### Novidades da v1.3.0
+### Novidades da v1.4.0
+
+Release aditiva sobre o contrato v1. Exige Go 1.26+ (sem mudança desde a v1.1.0).
+
+| Recurso | Descrição | Docs (PT) | Docs (EN) |
+|---------|-----------|-----------|-----------|
+| **Checkpoints e retomada de Flow** | `Flow.WithStore(store)` salva um checkpoint em toda barreira (estado em JSON, status dos passos, traces, uso); `Flow.Resume(ctx, runID)` continua depois de um crash, um deploy ou um cancelamento, neste ou em outro processo. Fail-closed em erros do store. | [docs/pt-BR/flows.md](docs/pt-BR/flows.md#checkpoints-e-retomada) | [docs/flows.md](docs/flows.md#checkpoints-and-resume) |
+| **Stores** | Interface `FlowStore`; `NewMemoryFlowStore()` e `OpenFileFlowStore(dir)` (stdlib, um arquivo por checkpoint, atômico, seguro entre processos, `WithFlowKeep`). | [docs/pt-BR/flows.md](docs/pt-BR/flows.md#stores) | [docs/flows.md](docs/flows.md#stores) |
+| **Pausa e aprovação** | `Pause(key, reason)` para uma execução para esperar uma pessoa sem prender uma goroutine; `Resume(ctx, runID, FlowFeedback{...})` continua com a decisão. O `PausingApproval` faz isso para chamadas de tool com `RequireApproval` dentro de uma crew. | [docs/pt-BR/flows.md](docs/pt-BR/flows.md#pausa-e-aprovação) | [docs/flows.md](docs/flows.md#pause-and-approval) |
+| **Eventos** | `flow_checkpointed`, `flow_resumed`, `flow_paused`. | [docs/pt-BR/flows.md](docs/pt-BR/flows.md#eventos) | [docs/flows.md](docs/flows.md#events) |
+| **Exemplos** | `examples/flow_resume`, `examples/flow_approval` (offline). | [examples/](examples/pt-BR/) | [examples/](examples/) |
+
+#### Antes, na v1.3.0
 
 Release aditiva sobre o contrato v1. Exige Go 1.26+ (sem mudança desde a v1.1.0).
 

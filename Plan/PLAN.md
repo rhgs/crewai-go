@@ -114,15 +114,15 @@ crewai (root)          Agent, Task, Crew, Process, Tool, Memory/MemoryStore/Memo
 - [x] Documentation: bilingual README + guides + MCP + SECURITY + flows/rag/declarative/training; 27 examples.
 - [x] Clean `go build`, `go vet`, and `go test ./...`.
 
-### Maturity snapshot (2026-12-11 — v1.3.0)
+### Maturity snapshot (2026-12-13 — v1.4.0)
 
 | Metric | Value |
 |---------|-------|
-| Latest release | **v1.3.0** (2026-12-11) — execution hooks (PRs #66–#70) |
-| Previous release | v1.2.0 (2026-12-04) — token usage accounting (PRs #61–#63) |
+| Latest release | **v1.4.0** (2026-12-13) — Flow persistence and pause/resume (PRs #72–#76) |
+| Previous release | v1.3.0 (2026-12-11) — execution hooks (PRs #66–#70) |
 | Go LOC (approx.) | ~25k+ |
 | External dependencies | 0 (stdlib) |
-| Coverage — core (`crewai`) | ~94% |
+| Coverage — core (`crewai`) | ~95% |
 | Coverage — `mcp` / `tools` / `llm/*` / `internal/pathjail` | all ≥ 90% |
 | Runnable examples | 32 (+ pt-BR mirrors): +flow_resume, +flow_approval |
 | Documentation | bilingual README + guides + MCP + SECURITY + flows/rag/declarative/training/hooks |
@@ -191,7 +191,7 @@ priority (highest impact / lowest effort first):
 - [x] **Expanded JSON Schema** + `WithStrictSchema`.
 - [x] **`RedactHandler`**, OutputFile jail, Kickoff single-flight.
 - [x] **Real delegation tool** `delegate_to_coworker` + `EnableDelegationTool`.
-- [x] Tags **v0.1.0 … v1.3.0**; bilingual docs; CI + CodeQL.
+- [x] Tags **v0.1.0 … v1.4.0**; bilingual docs; CI + CodeQL.
 
 ### P0 — Publishing and fundamentals
 
@@ -360,7 +360,7 @@ unless explicitly accepted).
 | Shipped (memory-async P3) | **A5** `Process=DAG` alias | `const DAG = Sequential` + `WithAsyncAll` (D-A7) |
 | P1 (v1.2.0) | **Token usage accounting** | **Shipped in v1.2.0** (PRs #61–#63): [`PLAN.usage.md`](PLAN.usage.md) — `ReportUsage` context channel, totals on `TaskOutput` / `CrewOutput`, D-U1–D-U10 |
 | P1 (v1.3.0) | **Execution hooks** | **Shipped in v1.3.0** (PRs #66–#70): [`PLAN.hooks.md`](PLAN.hooks.md) — before/after model and tool call, fail-closed blocking, `RequireApproval`, D-H1–D-H12 |
-| P1 (v1.4.0) | **Flow persistence and pause/resume** | **In progress** (PR 1 #73 and PR 2 #74 merged, PR 3 pause), decisions confirmed 2026-12-12: [`PLAN.persistence.md`](PLAN.persistence.md) — checkpoints at barriers, `Resume`, `Pause` / `PausingApproval` for long approvals, D-P1–D-P12 |
+| P1 (v1.4.0) | **Flow persistence and pause/resume** | **Shipped in v1.4.0** (PRs #72–#76), decisions confirmed 2026-12-12: [`PLAN.persistence.md`](PLAN.persistence.md) — checkpoints at barriers, `Resume`, `Pause` / `PausingApproval` for long approvals, D-P1–D-P12 |
 
 ## 7. Open decisions
 
