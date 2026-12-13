@@ -110,31 +110,6 @@ func main() {
   store, web search, structured output with a JSON Schema repair loop,
   guardrails, facts & provenance — all of it built on stdlib only.
 
-### Keeping the agents in check (new in v1.3.0)
-
-Execution hooks run before and after every model and tool call. They can
-redact what the model sees, filter the tools it may use, rewrite tool input
-and output, or block:
-
-```go
-noWrites := crewai.ForTools([]string{"write_file"}, crewai.Hooks{
-    BeforeToolCall: func(context.Context, *crewai.ToolInvocation) error {
-        return crewai.Block("writing files is disabled", "policy")
-    },
-})
-approval := crewai.RequireApproval([]string{"http_fetch"}, askOperator)
-crew.WithHooks(noWrites, approval)
-```
-
-Hooks are **fail-closed**: an error or a panic blocks the call. A blocked
-tool is reported to the model and the run continues; a blocked model call
-fails the Kickoff with `crewai.ErrBlocked`. Hooks see every call path —
-ReAct, native tools, structured output, the manager, delegation, memory
-and MCP tools — and `ForAgents` also catches calls an agent makes through
-a coworker it delegated to.
-
-<!-- v1.4.0 — use when released: insert this section above the hooks one. -->
-<!--
 ### Surviving crashes and deploys (new in v1.4.0)
 
 A `Flow[S]` can checkpoint its state at every barrier and resume later,
@@ -160,7 +135,29 @@ res, err := flow.Run(ctx, State{})          // errors.Is(err, crewai.ErrPaused)
 res, err = flow.Resume(ctx, res.RunID,
     crewai.FlowFeedback{Key: res.Paused[0].Key, Approved: true})
 ```
--->
+
+### Keeping the agents in check (v1.3.0)
+
+Execution hooks run before and after every model and tool call. They can
+redact what the model sees, filter the tools it may use, rewrite tool input
+and output, or block:
+
+```go
+noWrites := crewai.ForTools([]string{"write_file"}, crewai.Hooks{
+    BeforeToolCall: func(context.Context, *crewai.ToolInvocation) error {
+        return crewai.Block("writing files is disabled", "policy")
+    },
+})
+approval := crewai.RequireApproval([]string{"http_fetch"}, askOperator)
+crew.WithHooks(noWrites, approval)
+```
+
+Hooks are **fail-closed**: an error or a panic blocks the call. A blocked
+tool is reported to the model and the run continues; a blocked model call
+fails the Kickoff with `crewai.ErrBlocked`. Hooks see every call path —
+ReAct, native tools, structured output, the manager, delegation, memory
+and MCP tools — and `ForAgents` also catches calls an agent makes through
+a coworker it delegated to.
 
 ### Knowing what it costs (v1.2.0)
 
@@ -187,7 +184,7 @@ with one call, `crewai.ReportUsage(ctx, u)`; no interface changes.
 - **Millisecond** cold start and a small footprint: the offline
   `examples/usage` binary is ~5 MB and peaks at ~7 MB RSS.
 - **Thread-safe** end-to-end; CI runs `go test -race` on Go 1.26 and 1.27.
-- **~94% test coverage**, hard 90% gate.
+- **~95% test coverage**, hard 90% gate.
 - **Stable v1 API** since v1.0.0 (semver).
 
 ### Try it
@@ -199,7 +196,7 @@ export OPENAI_API_KEY=sk-...
 go run ./examples/sequential
 ```
 
-There are 30 examples; `examples/hooks`, `examples/usage`, `examples/streaming` and
+There are 32 examples; `examples/flow_approval`, `examples/flow_resume`, `examples/hooks`, `examples/usage`, `examples/streaming` and
 `examples/agentic_loop` run **fully offline** with a mock LLM — no API key
 needed.
 
@@ -208,6 +205,6 @@ file an issue, or open a PR. The CONTRIBUTING guide is bilingual
 (English + Brazilian Portuguese) and the PR checklist is short.
 
 Repo: https://github.com/rhgs/crewai-go
-v1.3.0 release: https://github.com/rhgs/crewai-go/releases/tag/v1.3.0
+v1.4.0 release: https://github.com/rhgs/crewai-go/releases/tag/v1.4.0
 
 Happy hacking.
