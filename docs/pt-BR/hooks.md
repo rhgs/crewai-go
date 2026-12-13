@@ -259,6 +259,26 @@ crew.WithHooks(approval)
   texto).
 - `ToolTrace.Duration` e as durações de progresso incluem a espera pela
   aprovação.
+- Um aprovador que retorna um `*BlockedError` (`crewai.Block`) bloqueia
+  com o próprio motivo.
+
+### Pausar em vez de bloquear
+
+Um hook também pode retornar `crewai.Pause(key, reason)`: uma **pausa**
+não é um bloqueio. A chamada não roda, nenhum evento `hook_blocked` é
+emitido, nada é mostrado ao modelo e o Kickoff para com um `*PausedError`
+(`errors.Is(err, crewai.ErrPaused)`, não `ErrBlocked`), também quando a
+pausa vem de um coworker delegado ou do gerente hierárquico. Dentro de um
+passo de Flow, o flow salva um checkpoint `paused` e o `Flow.Resume`
+continua com a decisão. O `crewai.PausingApproval` é o aprovador pronto
+para isso: veja [Flows: pausa e aprovação](flows.md#pausa-e-aprovação).
+
+| | Bloqueio | Pausa |
+|---|---|---|
+| Retorno | `crewai.Block` ou qualquer erro | `crewai.Pause` |
+| Chamada de tool | O modelo vê o motivo e a execução continua | O Kickoff para |
+| Chamada de modelo | O Kickoff falha com `ErrBlocked` | O Kickoff para com `ErrPaused` |
+| Evento | `hook_blocked` | `flow_paused` (num flow) |
 
 ## Streaming
 

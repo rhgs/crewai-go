@@ -61,6 +61,9 @@ Replace the "I just shipped" version and add, above the hooks bullet:
   cancellation, in another process if needed. Stdlib-only file store (one
   file per checkpoint, atomic, safe across processes) or bring your own
   `FlowStore`.
+- **Approvals that can wait for hours** (new in v1.4.0): a tool call that
+  needs a human pauses the flow instead of blocking a goroutine; resume it
+  with the decision whenever it arrives, even after a restart.
 
 ---
 

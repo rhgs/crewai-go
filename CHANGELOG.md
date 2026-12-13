@@ -26,7 +26,21 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   `NewMemoryFlowStore()` and `OpenFileFlowStore(dir, opts...)` (one file
   per checkpoint published with a hard link, safe across processes; 0700 /
   0600; `WithFlowKeep`, `WithFlowMaxCheckpointBytes`).
-- **Example:** `examples/flow_resume` (offline).
+- **Pause and resume with a decision** (D-P5–D-P8,
+  [`docs/flows.md`](docs/flows.md#pause-and-approval)): a step, hook or
+  approver returns `crewai.Pause(key, reason)`; the flow saves a `paused`
+  checkpoint and returns a `*PausedError` (`ErrPaused`, also
+  `FlowResult.Paused`). `Flow.Resume(ctx, runID, feedback...)` takes a
+  `FlowFeedback` per open pause and the paused step runs again with it
+  (`FlowFeedbackFor`). `PausingApproval` is an `ApproveFunc` for
+  `RequireApproval` that pauses instead of waiting: the tool does not run,
+  the Kickoff stops (also from a delegated coworker or the manager) and the
+  decision is matched by a key derived from the call; each decision covers
+  one call (a repeated identical call pauses again). A pause is not a
+  block: no `hook_blocked`, nothing reaches the model. Event `flow_paused`.
+- **Changed:** an `ApproveFunc` that returns a `*BlockedError` now blocks
+  with its own reason instead of "approval failed".
+- **Examples:** `examples/flow_resume`, `examples/flow_approval` (offline).
 
 ## [v1.3.0] — 2026-12-11
 

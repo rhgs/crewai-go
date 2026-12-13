@@ -152,4 +152,79 @@ A resumed run emits `flow_started` and then `flow_resumed` (attrs `seq`,
 `status` of the checkpoint it resumed from), with the same `KickoffID` as
 the original run.
 
-Offline demos: `examples/flows_research`, `examples/flow_resume`.
+### Pause and approval
+
+A step, a hook or an approver can stop the run to wait for a decision
+without keeping a goroutine blocked: return `crewai.Pause(key, reason)`.
+The flow finishes the wave, saves a checkpoint with status `paused` and
+returns a `*PausedError` (`errors.Is(err, crewai.ErrPaused)`) listing what
+it waits for; `FlowResult.Paused` holds the same list. Give the decisions
+to `Resume`, maybe hours later in another process:
+
+```go
+f := crewai.NewFlow[Doc]().WithStore(store).
+    Start("draft", draft).
+    Listen("approve", func(ctx context.Context, s *Doc) error {
+        fb, ok := crewai.FlowFeedbackFor(ctx, "publish")
+        if !ok {
+            return crewai.Pause("publish", "publish this draft?")
+        }
+        if !fb.Approved {
+            return fmt.Errorf("rejected: %s", fb.Reason)
+        }
+        s.Approved = true
+        return nil
+    }, "draft")
+
+res, err := f.Run(ctx, Doc{})
+if errors.Is(err, crewai.ErrPaused) {
+    save(res.RunID, res.Paused) // show the pauses to a person
+}
+// later:
+res, err = f.Resume(ctx, runID, crewai.FlowFeedback{Key: "publish", Approved: true})
+```
+
+- **The paused step runs again from its start** on resume, with the
+  feedback on its ctx (`FlowFeedbackFor`). What it wrote to the state
+  before pausing is kept, so pause before changing the state. Other steps
+  of the same wave keep their results.
+- **Every open pause needs feedback.** Missing feedback makes `Resume`
+  return a `*PausedError` with the pauses still open, without running or
+  saving anything; feedback for other keys is ignored. Feedback is kept in
+  the checkpoints for the rest of the run, so a step that asks twice gets
+  the first answer again.
+- **Keys** must be stable: the same question must get the same key when
+  the step runs again. A pause without a key fails the step. A failure in
+  the same wave wins over a pause: the run is `failed`.
+- `WithFlowContinueOnError` does not hide a pause. Without a store the run
+  still pauses, but there is nothing to resume from: the error also
+  matches `ErrFlowNoStore`.
+
+**Tool approval inside a crew.** `crewai.PausingApproval` is an
+`ApproveFunc` for `RequireApproval` that pauses instead of waiting:
+
+```go
+crew.WithHooks(crewai.RequireApproval([]string{"publish"},
+    crewai.PausingApproval(func(t *crewai.ToolInvocation) string {
+        return "publish " + t.Input + "?"
+    })))
+```
+
+Without feedback the tool does not run, the model is not called again and
+the Kickoff stops with the `*PausedError`; in a flow step, return that
+error and the flow pauses. `FlowPause.Detail` holds the tool input, for
+the approver. Build the crew inside the step: on resume it runs again from
+the start (tasks before the tool call run again too), and when the model
+asks for the same call (same agent, task, tool and input) the decision is
+found by its key. Approved, the tool runs; denied, the model sees
+`Tool "publish" blocked: not approved: <reason>` and continues. A decision
+covers **one call**: if the agent makes the same call again in the same
+step run, it pauses again with a new key (`<key>#2`). A flow run inside a
+step does not see its parent's feedback.
+
+`flow_paused` reports each pause (Task is the step; attrs `key` and the
+redacted `reason`, never the detail), and `flow_completed` carries
+`status: paused`.
+
+Offline demos: `examples/flows_research`, `examples/flow_resume`,
+`examples/flow_approval`.

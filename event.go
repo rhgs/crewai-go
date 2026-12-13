@@ -35,6 +35,9 @@ const (
 	// EventFlowResumed opens a resumed run, after flow_started. Attrs: seq
 	// (the checkpoint resumed from), status (its status).
 	EventFlowResumed = "flow_resumed"
+	// EventFlowPaused reports one decision a flow step paused for. Task is
+	// the step; Attrs: key, reason (redacted). Never the pause detail.
+	EventFlowPaused  = "flow_paused"
 	EventHookBlocked = "hook_blocked" // Attrs: point, reason, source, tool
 )
 

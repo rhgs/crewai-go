@@ -51,6 +51,9 @@ type FlowResult[S any] struct {
 	Usage Usage
 	// RunID identifies the run (its KickoffID). Pass it to Resume (D-P4).
 	RunID string
+	// Paused lists the decisions a paused run waits for; the run's error
+	// is then a *PausedError (errors.Is(err, ErrPaused)).
+	Paused []FlowPause
 	// Seq is the last checkpoint saved for the run; 0 without a store.
 	Seq int
 }
@@ -156,6 +159,7 @@ func (f *Flow[S]) Run(ctx context.Context, initial S) (*FlowResult[S], error) {
 		routerSel: make([]map[string]bool, n),
 		traces:    make([]FlowStepTrace, 0, n),
 		errs:      map[string]error{},
+		feedback:  map[string]FlowFeedback{},
 	}
 	return f.execute(ctx, index, r, nil)
 }
@@ -166,11 +170,18 @@ func (f *Flow[S]) Run(ctx context.Context, initial S) (*FlowResult[S], error) {
 // again from its start, so steps should be idempotent). The state is
 // decoded from the checkpoint into a fresh S.
 //
+// A paused run needs feedback for every open pause (FlowResult.Paused,
+// PausedError.Pauses), matched by key; feedback for other keys is ignored.
+// If a pause has none, Resume runs nothing and returns a *PausedError with
+// the pauses still open. Feedback is kept in the checkpoints for the rest
+// of the run, so a step that pauses twice gets both decisions when it runs
+// again; steps read it with FlowFeedbackFor (D-P5, D-P8).
+//
 // Resume returns ErrFlowNoStore without a store, an error matching
 // ErrFlowNotFound for an unknown run, ErrFlowMismatch when the step graph
 // changed since the checkpoint (D-P9) and ErrFlowCompleted for a finished
 // run. Usage in the result includes the usage recorded before the resume.
-func (f *Flow[S]) Resume(ctx context.Context, runID string) (*FlowResult[S], error) {
+func (f *Flow[S]) Resume(ctx context.Context, runID string, feedback ...FlowFeedback) (*FlowResult[S], error) {
 	if !f.runMu.TryLock() {
 		return nil, ErrFlowRunning
 	}
@@ -197,6 +208,28 @@ func (f *Flow[S]) Resume(ctx context.Context, runID string) (*FlowResult[S], err
 	if err != nil {
 		return nil, err
 	}
+	if cp.Status == FlowPaused {
+		open := map[string]bool{}
+		for _, p := range cp.Pauses {
+			open[p.Key] = true
+		}
+		for _, fb := range feedback {
+			if open[fb.Key] {
+				r.feedback[fb.Key] = fb
+			}
+		}
+		var missing []FlowPause
+		for _, p := range cp.Pauses {
+			if _, ok := r.feedback[p.Key]; !ok {
+				missing = append(missing, p)
+			}
+		}
+		if len(missing) > 0 {
+			res := &FlowResult[S]{State: r.state, Steps: r.traces, Errors: r.errs,
+				Usage: r.base, RunID: r.id, Seq: r.seq, Paused: cp.Pauses}
+			return res, &PausedError{RunID: r.id, Pauses: missing}
+		}
+	}
 	return f.execute(ctx, index, r, &cp)
 }
 
@@ -211,6 +244,8 @@ type flowRun[S any] struct {
 	errs      map[string]error
 	seq       int   // last checkpoint saved
 	base      Usage // usage recorded before a resume
+	pauses    []FlowPause
+	feedback  map[string]FlowFeedback // decisions given so far, by key
 }
 
 // restore rebuilds a run from a checkpoint. Failed steps, and skipped ones
@@ -237,6 +272,10 @@ func (f *Flow[S]) restore(cp FlowCheckpoint, index map[string]int) (*flowRun[S],
 		errs:      map[string]error{},
 		seq:       cp.Seq,
 		base:      cp.Usage,
+		feedback:  map[string]FlowFeedback{},
+	}
+	for _, fb := range cp.Feedback {
+		r.feedback[fb.Key] = fb
 	}
 	if err := json.Unmarshal(cp.State, &r.state); err != nil {
 		return nil, errFlowStore("decode state", err)
@@ -296,6 +335,8 @@ func (f *Flow[S]) execute(ctx context.Context, index map[string]int, r *flowRun[
 			Attrs: map[string]any{"seq": from.Seq, "status": string(from.Status)}})
 	}
 
+	ctx = contextWithFeedback(ctx, r.feedback)
+	r.pauses = nil
 	var runErr, storeErr error
 	cancelled := false
 	if from == nil {
@@ -321,6 +362,7 @@ func (f *Flow[S]) execute(ctx context.Context, index map[string]int, r *flowRun[
 		var out []flowStepOut
 		if len(ready) > 0 {
 			out = f.runWave(ctx, &r.state, ready)
+			ready, out = f.takePauses(ctx, r, ready, out)
 		}
 		waveErr := f.foldWave(ctx, ready, skip, skipSet, out, r.status, r.routerSel, index, &r.traces, r.errs)
 		if waveErr != nil && !f.continueOnError {
@@ -330,15 +372,22 @@ func (f *Flow[S]) execute(ctx context.Context, index map[string]int, r *flowRun[
 		if waveErr != nil && runErr == nil {
 			runErr = waveErr
 		}
+		if len(r.pauses) > 0 {
+			break // stop at this barrier and wait for decisions (D-P6)
+		}
 		storeErr = f.checkpoint(ctx, r, FlowRunning, total())
 	}
+	failed := runErr != nil && !cancelled && !f.continueOnError
+	paused := len(r.pauses) > 0 && !failed && !cancelled
 	if storeErr == nil && f.store != nil {
 		final := FlowCompleted
 		switch {
 		case cancelled:
 			final = FlowInterrupted
-		case runErr != nil && !f.continueOnError:
+		case failed:
 			final = FlowFailed
+		case paused:
+			final = FlowPaused
 		}
 		storeErr = f.checkpoint(ctx, r, final, total())
 	}
@@ -351,6 +400,16 @@ func (f *Flow[S]) execute(ctx context.Context, index map[string]int, r *flowRun[
 		Usage:    total(),
 		RunID:    r.id,
 		Seq:      r.seq,
+		Paused:   r.pauses,
+	}
+	if paused {
+		pe := &PausedError{RunID: r.id, Pauses: r.pauses}
+		if f.store == nil {
+			// Nothing to resume from: say so, but still report the pause.
+			runErr = errors.Join(pe, ErrFlowNoStore)
+		} else {
+			runErr = pe
+		}
 	}
 	runErrBeforeStore := runErr
 	if storeErr != nil {
@@ -359,7 +418,9 @@ func (f *Flow[S]) execute(ctx context.Context, index map[string]int, r *flowRun[
 		runErr = storeErr
 	}
 	ev := CrewEvent{Type: EventFlowCompleted, KickoffID: r.id, DurationMs: res.Duration.Milliseconds()}
-	if runErr != nil && (storeErr != nil || !f.continueOnError) {
+	if paused {
+		ev.Attrs = map[string]any{"status": string(FlowPaused)}
+	} else if runErr != nil && (storeErr != nil || !f.continueOnError) {
 		ev.Err = redactString(runErr.Error())
 	}
 	emitEvent(ctx, ev)
@@ -370,10 +431,55 @@ func (f *Flow[S]) execute(ctx context.Context, index map[string]int, r *flowRun[
 		}
 		return res, storeErr
 	}
-	if f.continueOnError {
+	if f.continueOnError && !paused {
 		return res, nil
 	}
 	return res, runErr
+}
+
+// takePauses removes the steps of a wave that paused (their error matches
+// ErrPaused) from ready/out before the fold: they stay pending and run
+// again on resume (D-P5). Their pauses are recorded on r with the step
+// name and reported as flow_paused events (key and redacted reason only).
+func (f *Flow[S]) takePauses(ctx context.Context, r *flowRun[S], ready []int, out []flowStepOut) ([]int, []flowStepOut) {
+	keepReady := ready[:0:0]
+	keepOut := out[:0:0]
+	for k, i := range ready {
+		pe := pausedOf(out[k].err)
+		if pe != nil && !slices.ContainsFunc(pe.Pauses, func(p FlowPause) bool { return p.Key != "" }) {
+			// No key, no way to answer it: the step fails.
+			out[k].err = fmt.Errorf("crewai: pause without a key: %w", out[k].err)
+			pe = nil
+		}
+		if pe == nil {
+			keepReady = append(keepReady, i)
+			keepOut = append(keepOut, out[k])
+			continue
+		}
+		name := f.nodes[i].name
+		for _, p := range pe.Pauses {
+			if p.Key == "" {
+				continue
+			}
+			p.Step = name
+			r.pauses = append(r.pauses, p)
+			emitEvent(ctx, CrewEvent{Type: EventFlowPaused, Task: name,
+				Attrs: map[string]any{"key": p.Key, "reason": redactString(p.Reason)}})
+		}
+	}
+	return keepReady, keepOut
+}
+
+// feedbackList returns the feedback sorted by key, for checkpoints.
+func feedbackList(fb map[string]FlowFeedback) []FlowFeedback {
+	if len(fb) == 0 {
+		return nil
+	}
+	out := make([]FlowFeedback, 0, len(fb))
+	for _, k := range slices.Sorted(maps.Keys(fb)) {
+		out = append(out, fb[k])
+	}
+	return out
 }
 
 // FlowSaveTimeout bounds one FlowStore.Save. Saves ignore cancellation of
@@ -422,6 +528,8 @@ func (f *Flow[S]) checkpoint(ctx context.Context, r *flowRun[S], status FlowRunS
 		Traces:      slices.Clone(r.traces),
 		Errors:      errs,
 		Usage:       usage,
+		Pauses:      slices.Clone(r.pauses),
+		Feedback:    feedbackList(r.feedback),
 	}
 	saveCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), flowSaveTimeout)
 	defer cancel()
@@ -575,6 +683,7 @@ func (f *Flow[S]) runWave(ctx context.Context, state *S, ready []int) []flowStep
 				}
 			}()
 			node := f.nodes[i]
+			ctx := contextWithApprovalCounter(ctx)
 			emitEvent(ctx, CrewEvent{Type: EventFlowStepStarted, Task: node.name})
 			t0 := time.Now()
 			var err error

@@ -27,7 +27,21 @@ segue o [Versionamento Semantico](https://semver.org/lang/pt-BR/).
   `NewMemoryFlowStore()` e `OpenFileFlowStore(dir, opts...)` (um arquivo
   por checkpoint publicado com hard link, seguro entre processos; 0700 /
   0600; `WithFlowKeep`, `WithFlowMaxCheckpointBytes`).
-- **Exemplo:** `examples/flow_resume` (offline).
+- **Pausa e retomada com decisão** (D-P5–D-P8,
+  [`docs/pt-BR/flows.md`](docs/pt-BR/flows.md#pausa-e-aprovação)): um
+  passo, hook ou aprovador retorna `crewai.Pause(key, reason)`; o flow
+  salva um checkpoint `paused` e retorna um `*PausedError` (`ErrPaused`,
+  também em `FlowResult.Paused`). `Flow.Resume(ctx, runID, feedback...)`
+  recebe um `FlowFeedback` por pausa aberta e o passo pausado roda de novo
+  com ele (`FlowFeedbackFor`). `PausingApproval` é um `ApproveFunc` para o
+  `RequireApproval` que pausa em vez de esperar: a tool não roda, o
+  Kickoff para (também vindo de um coworker delegado ou do gerente) e a
+  decisão é achada por uma chave derivada da chamada; cada decisão vale
+  para uma chamada (uma chamada idêntica repetida pausa de novo). Pausa não é
+  bloqueio: sem `hook_blocked`, nada chega ao modelo. Evento `flow_paused`.
+- **Mudou:** um `ApproveFunc` que retorna `*BlockedError` agora bloqueia
+  com o próprio motivo, em vez de "approval failed".
+- **Exemplos:** `examples/flow_resume`, `examples/flow_approval` (offline).
 
 ## [v1.3.0] — 2026-12-11
 

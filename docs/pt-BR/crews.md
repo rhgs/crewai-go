@@ -303,7 +303,7 @@ metadados (`CrewEvent`): kickoff, task/stage/wave, `llm_call_*`,
 `hook_blocked` (veja [Hooks de execução](hooks.md#bloqueando)).
 Runs de Flow emitem `flow_started` / `flow_step_*` / `flow_completed` via
 `Flow.WithEvents` (mesmo tipo `CrewEvent`, só metadados), mais
-`flow_checkpointed` / `flow_resumed` com um store (veja
+`flow_checkpointed` / `flow_resumed` / `flow_paused` com um store (veja
 [Flows](flows.md#eventos)).
 
 Toda chamada ao modelo feita pela crew emite um par `llm_call_started` /

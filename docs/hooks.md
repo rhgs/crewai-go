@@ -251,6 +251,26 @@ crew.WithHooks(approval)
   decode `t.Input` and display the parsed value (JSON with duplicate keys
   keeps the last one; control characters can hide text).
 - `ToolTrace.Duration` and progress durations include the approval wait.
+- An approver that returns a `*BlockedError` (`crewai.Block`) blocks with
+  its own reason.
+
+### Pause instead of block
+
+A hook can also return `crewai.Pause(key, reason)`: a **pause** is not a
+block. The call does not run, no `hook_blocked` event is emitted, nothing
+is shown to the model and the Kickoff stops with a `*PausedError`
+(`errors.Is(err, crewai.ErrPaused)`, not `ErrBlocked`), also when the
+pause comes from a delegated coworker or the hierarchical manager. Inside
+a Flow step the flow saves a `paused` checkpoint and `Flow.Resume` continues
+it with the decision. `crewai.PausingApproval` is the ready-made approver
+for this: see [Flows: pause and approval](flows.md#pause-and-approval).
+
+| | Block | Pause |
+|---|---|---|
+| Return | `crewai.Block` or any error | `crewai.Pause` |
+| Tool call | Model sees the reason, run continues | Kickoff stops |
+| Model call | Kickoff fails with `ErrBlocked` | Kickoff stops with `ErrPaused` |
+| Event | `hook_blocked` | `flow_paused` (in a flow) |
 
 ## Streaming
 

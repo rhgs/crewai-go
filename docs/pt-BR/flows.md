@@ -161,4 +161,80 @@ Uma execução retomada emite `flow_started` e depois `flow_resumed` (attrs
 `seq`, `status` do checkpoint de onde retomou), com o mesmo `KickoffID` da
 execução original.
 
-Demos offline: `examples/flows_research`, `examples/flow_resume`.
+### Pausa e aprovação
+
+Um passo, um hook ou um aprovador pode parar a execução para esperar uma
+decisão sem deixar uma goroutine bloqueada: retorne
+`crewai.Pause(key, reason)`. O flow termina a onda, salva um checkpoint
+com status `paused` e retorna um `*PausedError`
+(`errors.Is(err, crewai.ErrPaused)`) com o que está esperando; o
+`FlowResult.Paused` traz a mesma lista. Passe as decisões ao `Resume`,
+talvez horas depois e em outro processo:
+
+```go
+f := crewai.NewFlow[Doc]().WithStore(store).
+    Start("draft", draft).
+    Listen("approve", func(ctx context.Context, s *Doc) error {
+        fb, ok := crewai.FlowFeedbackFor(ctx, "publish")
+        if !ok {
+            return crewai.Pause("publish", "publicar este rascunho?")
+        }
+        if !fb.Approved {
+            return fmt.Errorf("rejeitado: %s", fb.Reason)
+        }
+        s.Approved = true
+        return nil
+    }, "draft")
+
+res, err := f.Run(ctx, Doc{})
+if errors.Is(err, crewai.ErrPaused) {
+    save(res.RunID, res.Paused) // mostre as pausas a uma pessoa
+}
+// depois:
+res, err = f.Resume(ctx, runID, crewai.FlowFeedback{Key: "publish", Approved: true})
+```
+
+- **O passo pausado roda de novo desde o início** na retomada, com o
+  feedback no ctx (`FlowFeedbackFor`). O que ele escreveu no estado antes
+  de pausar fica, então pause antes de mudar o estado. Os outros passos da
+  mesma onda mantêm seus resultados.
+- **Toda pausa aberta precisa de feedback.** Sem ele, o `Resume` retorna
+  um `*PausedError` com as pausas ainda abertas, sem rodar nem salvar
+  nada; feedback para outras chaves é ignorado. O feedback fica nos
+  checkpoints pelo resto da execução, então um passo que pergunta duas
+  vezes recebe de novo a primeira resposta.
+- **Chaves** precisam ser estáveis: a mesma pergunta precisa ter a mesma
+  chave quando o passo roda de novo. Uma pausa sem chave faz o passo
+  falhar. Uma falha na mesma onda vence a pausa: a execução fica `failed`.
+- `WithFlowContinueOnError` não esconde uma pausa. Sem store a execução
+  pausa mesmo assim, mas não há de onde retomar: o erro também casa com
+  `ErrFlowNoStore`.
+
+**Aprovação de tool dentro de uma crew.** `crewai.PausingApproval` é um
+`ApproveFunc` para o `RequireApproval` que pausa em vez de esperar:
+
+```go
+crew.WithHooks(crewai.RequireApproval([]string{"publish"},
+    crewai.PausingApproval(func(t *crewai.ToolInvocation) string {
+        return "publicar " + t.Input + "?"
+    })))
+```
+
+Sem feedback a tool não roda, o modelo não é chamado de novo e o Kickoff
+para com o `*PausedError`; num passo de flow, retorne esse erro e o flow
+pausa. O `FlowPause.Detail` traz a entrada da tool, para o aprovador.
+Monte a crew dentro do passo: na retomada ela roda de novo desde o início
+(as tarefas antes da chamada também), e quando o modelo pede a mesma
+chamada (mesmo agente, tarefa, tool e entrada) a decisão é encontrada pela
+chave. Aprovada, a tool roda; negada, o modelo vê
+`Tool "publish" blocked: not approved: <motivo>` e continua. Uma decisão
+vale para **uma chamada**: se o agente faz a mesma chamada de novo na
+mesma execução do passo, ela pausa de novo com uma chave nova
+(`<chave>#2`). Um flow rodado dentro de um passo não vê o feedback do pai.
+
+`flow_paused` reporta cada pausa (Task é o passo; attrs `key` e o
+`reason` redigido, nunca o detail), e o `flow_completed` leva
+`status: paused`.
+
+Demos offline: `examples/flows_research`, `examples/flow_resume`,
+`examples/flow_approval`.

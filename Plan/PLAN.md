@@ -124,7 +124,7 @@ crewai (root)          Agent, Task, Crew, Process, Tool, Memory/MemoryStore/Memo
 | External dependencies | 0 (stdlib) |
 | Coverage — core (`crewai`) | ~94% |
 | Coverage — `mcp` / `tools` / `llm/*` / `internal/pathjail` | all ≥ 90% |
-| Runnable examples | 31 (+ pt-BR mirrors): +flow_resume |
+| Runnable examples | 32 (+ pt-BR mirrors): +flow_resume, +flow_approval |
 | Documentation | bilingual README + guides + MCP + SECURITY + flows/rag/declarative/training/hooks |
 | CI | GitHub Actions (`gofmt`, `vet`, `test -race`, coverage ≥ 90%) on Go 1.26.x + 1.27.x + CodeQL |
 
@@ -360,7 +360,7 @@ unless explicitly accepted).
 | Shipped (memory-async P3) | **A5** `Process=DAG` alias | `const DAG = Sequential` + `WithAsyncAll` (D-A7) |
 | P1 (v1.2.0) | **Token usage accounting** | **Shipped in v1.2.0** (PRs #61–#63): [`PLAN.usage.md`](PLAN.usage.md) — `ReportUsage` context channel, totals on `TaskOutput` / `CrewOutput`, D-U1–D-U10 |
 | P1 (v1.3.0) | **Execution hooks** | **Shipped in v1.3.0** (PRs #66–#70): [`PLAN.hooks.md`](PLAN.hooks.md) — before/after model and tool call, fail-closed blocking, `RequireApproval`, D-H1–D-H12 |
-| P1 (v1.4.0) | **Flow persistence and pause/resume** | **In progress** (PR 1 #73 merged, PR 2 #74), decisions confirmed 2026-12-12: [`PLAN.persistence.md`](PLAN.persistence.md) — checkpoints at barriers, `Resume`, `Pause` / `PausingApproval` for long approvals, D-P1–D-P12 |
+| P1 (v1.4.0) | **Flow persistence and pause/resume** | **In progress** (PR 1 #73 and PR 2 #74 merged, PR 3 pause), decisions confirmed 2026-12-12: [`PLAN.persistence.md`](PLAN.persistence.md) — checkpoints at barriers, `Resume`, `Pause` / `PausingApproval` for long approvals, D-P1–D-P12 |
 
 ## 7. Open decisions
 

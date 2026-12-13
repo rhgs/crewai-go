@@ -2,7 +2,6 @@ package crewai
 
 import (
 	"context"
-	"errors"
 	"fmt"
 	"log/slog"
 	"os"
@@ -1311,8 +1310,9 @@ func (c *Crew) delegate(ctx context.Context, manager *Agent, task *Task) (*Agent
 		UserMessage(b.String()),
 	})
 	if err != nil {
-		if errors.Is(err, ErrBlocked) {
-			// A hook blocked the manager: fail closed, do not fall back.
+		if stopsRun(err) {
+			// A hook blocked or paused the manager: fail closed, do not
+			// fall back.
 			return nil, fmt.Errorf("manager %q: %w", manager.Role, err)
 		}
 		c.logger.WarnContext(ctx, "delegation failed, using first agent", "error", redactError(err))

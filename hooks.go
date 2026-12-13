@@ -397,8 +397,11 @@ type ApproveFunc func(ctx context.Context, t *ToolInvocation) (bool, error)
 // RequireApproval returns hooks that block calls to the named tools unless
 // approve returns true (D-H9). A nil or empty tools list requires approval
 // for every tool. The model sees `Tool "<name>" blocked: not approved` and
-// the run continues. approve runs on the goroutine of the tool call, so
-// concurrent tasks may call it concurrently; serialise in approve if needed.
+// the run continues. An approver that returns a *BlockedError (Block) has
+// its own reason shown instead; one that returns a *PausedError (Pause,
+// PausingApproval) stops the Kickoff to wait for a decision (D-P6). approve
+// runs on the goroutine of the tool call, so concurrent tasks may call it
+// concurrently; serialise in approve if needed.
 func RequireApproval(tools []string, approve ApproveFunc) Hooks {
 	return Hooks{BeforeToolCall: func(ctx context.Context, t *ToolInvocation) error {
 		if len(tools) > 0 && !slices.Contains(tools, t.Tool) {
@@ -409,6 +412,13 @@ func RequireApproval(tools []string, approve ApproveFunc) Hooks {
 		}
 		ok, err := approve(ctx, t)
 		if err != nil {
+			if pausedOf(err) != nil {
+				return err // wait for a decision (PausingApproval, D-P6)
+			}
+			var be *BlockedError
+			if errors.As(err, &be) && be != nil {
+				return be // the approver's own block and reason
+			}
 			return &BlockedError{Reason: "approval failed", Source: ApprovalSource, Err: err}
 		}
 		if ctxErr := ctx.Err(); ctxErr != nil {
