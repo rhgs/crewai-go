@@ -57,11 +57,14 @@ func (e *PausedError) Error() string {
 			b.WriteString("; ")
 		}
 		if p.Step != "" {
-			b.WriteString(p.Step + ": ")
+			b.WriteString(p.Step)
+			b.WriteString(": ")
 		}
 		b.WriteString(p.Key)
 		if p.Reason != "" {
-			b.WriteString(" (" + p.Reason + ")")
+			b.WriteString(" (")
+			b.WriteString(p.Reason)
+			b.WriteString(")")
 		}
 	}
 	return b.String()

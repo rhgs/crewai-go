@@ -2,7 +2,7 @@
 
 > **Languages:** **English** (current) · [Português](PLAN.inspect.pt-BR.md)
 
-> **Status:** **In progress** — target **v1.5.0**. Plan #77; PR 1 comparison next.
+> **Status:** **In progress** — target **v1.5.0**. Plan #77 (merged); PR 1 comparison open.
 > **Decisions:** D-I1–D-I10 **confirmed** (2026-12-22, §9).
 > **Related:** `flow_store.go` (`FlowCheckpoint`, `FlowStore`, `MemoryFlowStore`), `flow_filestore.go` (`FileFlowStore`, `OpenFileFlowStore`), `Plan/PLAN.persistence.md` (D-P1–D-P12, v1.4.0), `redact.go`.
 > **Upstream reference:** CrewAI Python 1.15.52 (2026-12-11): `compare_flow_states(before, after)` with `FlowStateDiff` / `FlowStateChange` (PR #9453), `crewai flow state FLOW_UUID RECORD_ID` (read-only inspection, #9482), `crewai flow states FLOW_UUID --limit --offset` (#10318), `crewai flow diff FLOW_UUID BEFORE AFTER [--json]`.
@@ -161,6 +161,12 @@ Compare: added/removed/changed at depth, arrays as values, numbers `1` vs `1.0`,
 | **D-I8** | Secrets in output | Print as stored; optional `-redact` | Always redact (hides the data the operator asked for) |
 | **D-I9** | Terminal safety | Escape C0/C1/bidi in text output | Trust the data |
 | **D-I10** | Version | v1.5.0, additive | Patch release (new API ⇒ minor) |
+
+### 9.1 Implementation notes (PR 1)
+
+- `FlowCheckpointDiff` uses `FromStatus` / `ToStatus` instead of the sketch's `Status [2]FlowRunStatus`, and adds `RunID` and `GraphChanged`.
+- Numbers are canonicalised as sign + significant digits + exponent (no `math/big`): exact, and a huge exponent cannot make it slow. Exponents beyond ±2^40 compare as written.
+- Pause and feedback lists are not compared; `CompareFlowState` covers the state, `Steps` the step statuses.
 
 ## 10. Documentation plan
 

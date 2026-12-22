@@ -157,6 +157,35 @@ cp, err := store.Load(ctx, runID, 3)          // um checkpoint; seq <= 0 é o ú
 O histórico é só leitura e paginado por `Seq` (limite padrão 50, máximo
 500).
 
+### Comparando checkpoints
+
+O `CompareFlowCheckpoints` mostra o que mudou entre dois checkpoints de uma
+execução: o status da execução, o estado, os status dos passos e o uso
+gasto no intervalo. O `CompareFlowState` compara dois estados JSON
+diretamente.
+
+```go
+paused, _ := store.Load(ctx, runID, 3)
+latest, _ := store.Load(ctx, runID, 0)
+d, err := crewai.CompareFlowCheckpoints(paused, latest)
+for _, c := range d.State {
+    fmt.Println(c.Kind, c.Path, string(c.Before), "->", string(c.After))
+}
+// changed /status "draft" -> "approved"
+// added /reviewer  -> "qa"
+```
+
+- Objetos são comparados chave a chave; arrays e escalares como um valor
+  só, então uma mudança dentro de uma lista mostra a lista inteira (como o
+  `compare_flow_states` do CrewAI Python).
+- O `Path` é um JSON Pointer (RFC 6901): `/draft/title`, com `~0` para `~`
+  e `~1` para `/` dentro das chaves. As mudanças saem ordenadas por path.
+- Números comparam pelo valor: `1`, `1.0` e `1e0` são iguais.
+- Estados iguais não geram mudanças. JSON inválido e aninhamento além de
+  `MaxFlowStateDepth` (64) são erros; checkpoints de execuções diferentes
+  retornam um erro que casa com `ErrFlowMismatch`. O `GraphChanged` vem
+  marcado quando as impressões digitais do grafo de passos diferem.
+
 ### Eventos
 
 O `flow_checkpointed` segue cada checkpoint salvo (attrs `seq`, `status`).
