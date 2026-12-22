@@ -7,6 +7,12 @@ segue o [Versionamento Semantico](https://semver.org/lang/pt-BR/).
 
 ## [Unreleased]
 
+## [v1.4.0] — 2026-12-22
+
+Release aditiva sobre o contrato v1. Exige Go 1.26+ (sem mudança).
+`Flow.Resume` é novo; `Flow.Run` e todas as assinaturas existentes não mudam.
+Um flow sem store se comporta exatamente como antes.
+
 ### Adicionado
 
 - **Checkpoints e retomada de Flow** (`Plan/PLAN.persistence.pt-BR.md`,
@@ -42,6 +48,10 @@ segue o [Versionamento Semantico](https://semver.org/lang/pt-BR/).
 - **Mudou:** um `ApproveFunc` que retorna `*BlockedError` agora bloqueia
   com o próprio motivo, em vez de "approval failed".
 - **Exemplos:** `examples/flow_resume`, `examples/flow_approval` (offline).
+
+### Segurança
+
+- A v0.9.x saiu de suporte em 2026-12-21 (veja `SECURITY.pt-BR.md`).
 
 ## [v1.3.0] — 2026-12-11
 
@@ -756,7 +766,8 @@ Primeira release pública: um port idiomático do núcleo do framework CrewAI pa
   chamadas entre agentes em tempo de execução), sem streaming, memória apenas em
   processo, sem function calling nativo. Veja `Plan/PLAN.md` para o roadmap completo.
 
-[Unreleased]: https://github.com/rhgs/crewai-go/compare/v1.3.0...HEAD
+[Unreleased]: https://github.com/rhgs/crewai-go/compare/v1.4.0...HEAD
+[v1.4.0]: https://github.com/rhgs/crewai-go/compare/v1.3.0...v1.4.0
 [v1.3.0]: https://github.com/rhgs/crewai-go/compare/v1.2.0...v1.3.0
 [v1.2.0]: https://github.com/rhgs/crewai-go/compare/v1.1.0...v1.2.0
 [v1.1.0]: https://github.com/rhgs/crewai-go/compare/v1.0.0...v1.1.0

@@ -323,9 +323,9 @@ Source: [`PLAN.hooks.md`](PLAN.hooks.md) §9 (§9.2 implementation details, §9.
 
 ---
 
-## 7E. Flow persistence (D-P1–D-P12) — closed 2026-12-12 · v1.4.0 (in progress)
+## 7E. Flow persistence (D-P1–D-P12) — closed 2026-12-12 · v1.4.0
 
-Source: [`PLAN.persistence.md`](PLAN.persistence.md) §9. PRs #72 (plan), #73 (checkpoints + `Resume`), #74 (`FileFlowStore`), PR 3 (pause: D-P5–D-P8).
+Source: [`PLAN.persistence.md`](PLAN.persistence.md) §9. PRs #72 (plan), #73 (checkpoints + `Resume`), #74 (`FileFlowStore`), #75 (pause: D-P5–D-P8); released in v1.4.0.
 
 | ID | Question | Choice | Alternative rejected | Status | Shipped | Notes |
 |----|----------|--------|----------------------|--------|---------|-------|

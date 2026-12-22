@@ -113,15 +113,15 @@ crewai (raiz)          Agent, Task, Crew, Process, Tool, Memory/MemoryStore/Memo
 - [x] Documentação: README + guias bilíngues + MCP + SECURITY + flows/rag/declarative/training; 27 exemplos.
 - [x] `go build`, `go vet` e `go test ./...` limpos.
 
-### Snapshot de maturidade (2026-12-11 — v1.3.0)
+### Snapshot de maturidade (2026-12-22 — v1.4.0)
 
 | Métrica | Valor |
 |---------|-------|
-| Última release | **v1.3.0** (2026-12-11) — hooks de execução (PRs #66–#70) |
-| Release anterior | v1.2.0 (2026-12-04) — contabilização de uso de tokens (PRs #61–#63) |
+| Última release | **v1.4.0** (2026-12-22) — persistência de Flow e pausa/retomada (PRs #72–#76) |
+| Release anterior | v1.3.0 (2026-12-11) — hooks de execução (PRs #66–#70) |
 | LOC Go (aprox.) | ~25k+ |
 | Dependências externas | 0 (stdlib) |
-| Cobertura — núcleo (`crewai`) | ~94% |
+| Cobertura — núcleo (`crewai`) | ~95% |
 | Cobertura — `mcp` / `tools` / `llm/*` / `internal/pathjail` | todos ≥ 90% |
 | Exemplos executáveis | 32 (+ espelhos pt-BR): +flow_resume, +flow_approval |
 | Documentação | README + guias bilíngues + MCP + SECURITY + flows/rag/declarative/training/hooks |
@@ -134,7 +134,7 @@ crewai (raiz)          Agent, Task, Crew, Process, Tool, Memory/MemoryStore/Memo
 só APIs aditivas em 1.x; breaking changes exigem `github.com/rhgs/crewai-go/v2`.
 Tudo exportado de `crewai`, `llm/*`, `tools` e `mcp` é suportado (sem API
 experimental). `internal/`, exemplos e texto de log ficam fora do contrato.
-Suporte de segurança: v1.x atual mais a última v0.9.x (ver `SECURITY.md`).
+Suporte de segurança: v1.x atual (a v0.9.x saiu de suporte em 2026-12-21; ver `SECURITY.pt-BR.md`).
 Entregue no freeze: **M5** e **A5**. Ainda adiado (D-S10, D-J9, P-XAI-OAUTH) é **1.1+** se houver
 demanda — não bloqueia o freeze.
 
@@ -191,7 +191,7 @@ sugerida (maior impacto / menor esforço primeiro):
 - [x] **JSON Schema expandido** + `WithStrictSchema`.
 - [x] **`RedactHandler`**, jail OutputFile, single-flight do Kickoff.
 - [x] **Tool de delegação** `delegate_to_coworker` + `EnableDelegationTool`.
-- [x] Tags **v0.1.0 … v1.3.0**; docs bilíngues; CI + CodeQL.
+- [x] Tags **v0.1.0 … v1.4.0**; docs bilíngues; CI + CodeQL.
 
 ### P0 — Publicação e fundamentos
 
@@ -351,7 +351,7 @@ race-clean, docs EN+PT, sem novas deps no core salvo aceite explícito).
 | Entregue (memory-async P3) | **A5** alias `Process=DAG` | `const DAG = Sequential` + `WithAsyncAll` (D-A7) |
 | P1 (v1.2.0) | **Contabilização de uso de tokens** | **Entregue na v1.2.0** (PRs #61–#63): [`PLAN.usage.pt-BR.md`](PLAN.usage.pt-BR.md) — canal `ReportUsage` via context, totais em `TaskOutput` / `CrewOutput`, D-U1–D-U10 |
 | P1 (v1.3.0) | **Hooks de execução** | **Entregue na v1.3.0** (PRs #66–#70): [`PLAN.hooks.pt-BR.md`](PLAN.hooks.pt-BR.md) — antes/depois da chamada ao modelo e à tool, bloqueio fail-closed, `RequireApproval`, D-H1–D-H12 |
-| P1 (v1.4.0) | **Persistência de Flow e pausa/retomada** | **Em andamento** (PR 1 #73 e PR 2 #74 mergeados, PR 3 pausa), decisões confirmadas em 2026-12-12: [`PLAN.persistence.pt-BR.md`](PLAN.persistence.pt-BR.md) — checkpoints nas barreiras, `Resume`, `Pause` / `PausingApproval` para aprovações demoradas, D-P1–D-P12 |
+| P1 (v1.4.0) | **Persistência de Flow e pausa/retomada** | **Entregue na v1.4.0** (PRs #72–#76), decisões confirmadas em 2026-12-12: [`PLAN.persistence.pt-BR.md`](PLAN.persistence.pt-BR.md) — checkpoints nas barreiras, `Resume`, `Pause` / `PausingApproval` para aprovações demoradas, D-P1–D-P12 |
 
 ## 7. Decisões em aberto
 

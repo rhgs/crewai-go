@@ -51,6 +51,9 @@ skipped router branches). `FlowResult.Errors` is filled only with
 
 ## Checkpoints and resume
 
+Available since **v1.4.0**.
+
+
 Attach a `FlowStore` and the flow saves a **checkpoint** at every barrier:
 the state, each step's status, router selections, traces, redacted errors
 and token usage. If the process crashes, is redeployed, or the run is

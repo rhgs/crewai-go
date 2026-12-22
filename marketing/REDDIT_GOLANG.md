@@ -1,13 +1,13 @@
 # r/golang draft — "Show & Tell"
 
 **Title:**
-crewai-go v1.3.0: idiomatic Go port of CrewAI — zero deps, stdlib only, now with execution hooks
+crewai-go v1.4.0: idiomatic Go port of CrewAI — zero deps, stdlib only, now with durable flows
 
 **Body:**
 
 Hi r/golang,
 
-I just released **v1.3.0** of `crewai-go`, an idiomatic Go port of
+I just released **v1.4.0** of `crewai-go`, an idiomatic Go port of
 [CrewAI](https://github.com/crewAIInc/crewAI). It's a multi-agent
 orchestration framework where you assemble teams of agents that
 collaborate via LLMs to complete complex tasks.
@@ -22,10 +22,31 @@ What makes it interesting for the Go community:
   depend on completion order.
 - **`context.Context`** end to end: cancellation, agent role, events,
   streaming, token usage and hooks all ride on the ctx.
-- **`-race`** tested on Go 1.26 and 1.27, **~94% coverage**, hard **90%
+- **`-race`** tested on Go 1.26 and 1.27, **~95% coverage**, hard **90%
   gate** in CI.
 
-New in v1.3.0 — execution hooks on every model and tool call:
+New in v1.4.0 — checkpoints and resume for `Flow[S]`:
+
+```go
+store, _ := crewai.OpenFileFlowStore("/var/lib/myapp/flows")
+res, err := flow.WithStore(store).Run(ctx, State{})
+// after a crash or deploy, in a new process:
+res, err = flow.Resume(ctx, res.RunID)
+```
+
+The state is checkpointed as JSON at every barrier, finished steps are not
+run again, and the file store publishes each checkpoint with a hard link,
+so two processes resuming the same run get `ErrFlowConflict` instead of
+interleaving. Stdlib only; plug in SQL/Redis through the `FlowStore`
+interface.
+
+Human approvals no longer hold a goroutine: with
+`RequireApproval(tools, crewai.PausingApproval(nil))` a tool call pauses
+the flow, and `flow.Resume(ctx, runID, crewai.FlowFeedback{Key: k,
+Approved: true})` continues it, hours later or in another process. The
+tool never runs without the decision.
+
+Since v1.3.0 — execution hooks on every model and tool call:
 
 ```go
 approval := crewai.RequireApproval([]string{"http_fetch"},
@@ -54,11 +75,11 @@ What else ships:
 - Structured output with JSON Schema + repair loop, guardrails, facts &
   provenance, memory (durable JSONL store, optional embeddings).
 - Built-in HTTP/file/web-search tools with SSRF protection and a file jail.
-- 30 examples, many running **fully offline** with a mock LLM.
+- 32 examples, many running **fully offline** with a mock LLM.
 - Bilingual docs (EN + pt-BR).
 
 Repo: https://github.com/rhgs/crewai-go
-Release notes: https://github.com/rhgs/crewai-go/releases/tag/v1.3.0
+Release notes: https://github.com/rhgs/crewai-go/releases/tag/v1.4.0
 
 Quick start:
 
@@ -73,33 +94,6 @@ fmt.Println(out.Final)
 
 Feedback, questions or comparisons with the Python original are welcome.
 PRs welcome — CONTRIBUTING is bilingual too.
-
----
-
-## v1.4.0 — use when released
-
-**Title:** crewai-go v1.4.0: idiomatic Go port of CrewAI — zero deps, now with durable flows
-
-New in v1.4.0 — checkpoints and resume for `Flow[S]`:
-
-```go
-store, _ := crewai.OpenFileFlowStore("/var/lib/myapp/flows")
-res, err := flow.WithStore(store).Run(ctx, State{})
-// after a crash or deploy, in a new process:
-res, err = flow.Resume(ctx, res.RunID)
-```
-
-The state is checkpointed as JSON at every barrier, finished steps are not
-run again, and the file store publishes each checkpoint with a hard link,
-so two processes resuming the same run get `ErrFlowConflict` instead of
-interleaving. Stdlib only; plug in SQL/Redis through the `FlowStore`
-interface.
-
-Human approvals no longer hold a goroutine: with
-`RequireApproval(tools, crewai.PausingApproval(nil))` a tool call pauses
-the flow, and `flow.Resume(ctx, runID, crewai.FlowFeedback{Key: k,
-Approved: true})` continues it, hours later or in another process. The
-tool never runs without the decision.
 
 ---
 
