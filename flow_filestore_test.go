@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"io/fs"
 	"os"
 	"path/filepath"
@@ -424,5 +425,117 @@ func TestFileFlowStore_LinkConflict(t *testing.T) {
 	}
 	if err := s.Save(ctx, fileCP("r1", 2)); !errors.Is(err, ErrFlowConflict) {
 		t.Fatalf("%v", err)
+	}
+}
+
+func TestFileFlowStore_ReadOnly(t *testing.T) {
+	ctx := context.Background()
+	missing := filepath.Join(t.TempDir(), "nope")
+	if _, err := OpenFileFlowStore(missing, WithFlowReadOnly()); !errors.Is(err, ErrFlowStore) || !errors.Is(err, fs.ErrNotExist) {
+		t.Fatalf("missing root: %v", err)
+	}
+	if _, err := os.Stat(missing); !errors.Is(err, fs.ErrNotExist) {
+		t.Fatalf("read-only open created the root: %v", err)
+	}
+	file := filepath.Join(t.TempDir(), "f")
+	_ = os.WriteFile(file, nil, 0o600)
+	if _, err := OpenFileFlowStore(file, WithFlowReadOnly()); !errors.Is(err, ErrFlowStore) {
+		t.Fatalf("file root: %v", err)
+	}
+
+	w := openTestFlowStore(t)
+	if err := w.Save(ctx, fileCP("r1", 1)); err != nil {
+		t.Fatal(err)
+	}
+	dir := filepath.Join(w.Root(), "r1")
+	stale := filepath.Join(dir, ".tmp-stale")
+	_ = os.WriteFile(stale, []byte("old"), 0o600)
+	old := time.Now().Add(-2 * staleTempAge)
+	_ = os.Chtimes(stale, old, old)
+
+	r, err := OpenFileFlowStore(w.Root(), WithFlowReadOnly())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := r.Save(ctx, fileCP("r1", 2)); !errors.Is(err, ErrFlowStore) || !strings.Contains(err.Error(), "read-only") {
+		t.Fatalf("save: %v", err)
+	}
+	if err := r.Save(ctx, fileCP("new", 1)); !errors.Is(err, ErrFlowStore) {
+		t.Fatalf("save new run: %v", err)
+	}
+	if _, err := os.Stat(filepath.Join(w.Root(), "new")); !errors.Is(err, fs.ErrNotExist) {
+		t.Fatal("read-only save created a run directory")
+	}
+	if _, err := os.Stat(stale); err != nil {
+		t.Fatalf("read-only store removed a temp file: %v", err)
+	}
+	if cp, err := r.Load(ctx, "r1", 0); err != nil || cp.Seq != 1 {
+		t.Fatalf("load: %+v %v", cp, err)
+	}
+	if h, err := r.History(ctx, "r1", 0, 0); err != nil || len(h) != 1 {
+		t.Fatalf("history: %v %v", h, err)
+	}
+}
+
+func TestFileFlowStore_Runs(t *testing.T) {
+	ctx := context.Background()
+	s := openTestFlowStore(t)
+	for _, id := range []string{"c", "a", "b-2", "B_1"} {
+		if err := s.Save(ctx, fileCP(id, 1)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	root := s.Root()
+	_ = os.WriteFile(filepath.Join(root, "file"), nil, 0o600)
+	_ = os.Mkdir(filepath.Join(root, "bad name"), 0o700)
+	_ = os.Mkdir(filepath.Join(root, ".hidden"), 0o700)
+	if runtime.GOOS != "windows" {
+		if err := os.Symlink(filepath.Join(root, "a"), filepath.Join(root, "link")); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	all, err := s.Runs(ctx, "", 0)
+	if err != nil || strings.Join(all, ",") != "B_1,a,b-2,c" {
+		t.Fatalf("runs: %v %v", all, err)
+	}
+	page, _ := s.Runs(ctx, "", 2)
+	next, _ := s.Runs(ctx, page[len(page)-1], 2)
+	if strings.Join(page, ",") != "B_1,a" || strings.Join(next, ",") != "b-2,c" {
+		t.Fatalf("pages: %v %v", page, next)
+	}
+	if end, err := s.Runs(ctx, "c", 2); err != nil || end == nil || len(end) != 0 {
+		t.Fatalf("past the end: %#v %v", end, err)
+	}
+
+	empty := openTestFlowStore(t)
+	if got, err := empty.Runs(ctx, "", 0); err != nil || got == nil || len(got) != 0 {
+		t.Fatalf("empty store: %#v %v", got, err)
+	}
+	gone := openTestFlowStore(t)
+	_ = os.Remove(gone.Root())
+	if _, err := gone.Runs(ctx, "", 0); !errors.Is(err, ErrFlowStore) || strings.Contains(err.Error(), gone.Root()) {
+		t.Fatalf("missing root: %v", err)
+	}
+	cctx, cancel := context.WithCancel(ctx)
+	cancel()
+	if _, err := s.Runs(cctx, "", 0); !errors.Is(err, context.Canceled) {
+		t.Fatalf("canceled: %v", err)
+	}
+}
+
+func TestFileFlowStore_RunsLimit(t *testing.T) {
+	ctx := context.Background()
+	s := openTestFlowStore(t)
+	for i := range 520 {
+		if err := os.Mkdir(filepath.Join(s.Root(), fmt.Sprintf("r%04d", i)), 0o700); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if got, _ := s.Runs(ctx, "", 0); len(got) != 50 {
+		t.Fatalf("default limit: %d", len(got))
+	}
+	if got, _ := s.Runs(ctx, "", 10000); len(got) != 500 {
+		t.Fatalf("max limit: %d", len(got))
 	}
 }
