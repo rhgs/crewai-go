@@ -114,11 +114,11 @@ crewai (root)          Agent, Task, Crew, Process, Tool, Memory/MemoryStore/Memo
 - [x] Documentation: bilingual README + guides + MCP + SECURITY + flows/rag/declarative/training; 27 examples.
 - [x] Clean `go build`, `go vet`, and `go test ./...`.
 
-### Maturity snapshot (2026-12-13 — v1.4.0)
+### Maturity snapshot (2026-12-22 — v1.4.0)
 
 | Metric | Value |
 |---------|-------|
-| Latest release | **v1.4.0** (2026-12-13) — Flow persistence and pause/resume (PRs #72–#76) |
+| Latest release | **v1.4.0** (2026-12-22) — Flow persistence and pause/resume (PRs #72–#76) |
 | Previous release | v1.3.0 (2026-12-11) — execution hooks (PRs #66–#70) |
 | Go LOC (approx.) | ~25k+ |
 | External dependencies | 0 (stdlib) |
@@ -135,7 +135,7 @@ crewai (root)          Agent, Task, Crew, Process, Tool, Memory/MemoryStore/Memo
 additive APIs only in 1.x; breaking changes require `github.com/rhgs/crewai-go/v2`.
 Everything exported from `crewai`, `llm/*`, `tools`, and `mcp` is supported
 (no experimental API). `internal/`, examples, and log wording are out of
-contract. Security support: current v1.x plus last v0.9.x (see `SECURITY.md`).
+contract. Security support: current v1.x (v0.9.x ended 2026-12-21; see `SECURITY.md`).
 Shipped with the freeze: **M5** and **A5**. Still deferred (D-S10, D-J9, P-XAI-OAUTH) is **1.1+** if demanded —
 it does not block the freeze.
 

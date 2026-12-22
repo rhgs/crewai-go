@@ -3,7 +3,7 @@
 Pre-written copy for external channels. None of these are auto-posted —
 they’re drafts you can copy/paste.
 
-**Last updated for v1.4.0** (2026-12-13). Refresh the version, the
+**Last updated for v1.4.0** (2026-12-22). Refresh the version, the
 "what's new" lines and the numbers (examples, coverage) on every release.
 
 | File | Channel |

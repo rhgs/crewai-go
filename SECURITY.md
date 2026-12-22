@@ -4,16 +4,15 @@
 
 ## Supported Versions
 
-Security fixes land on the current **v1.x** line. The last **v0.9.x** patch
-line stays supported for a limited time after `v1.0.0` so 0.9 users can
-upgrade. Older 0.x lines are out of support.
+Security fixes land on the current **v1.x** line. The **v0.9.x** patch line
+was supported for 90 days after `v1.0.0` and reached end of support on
+2026-12-21; all 0.x lines are out of support. Upgrade to v1.x.
 
 | Version | Supported          |
 |---------|--------------------|
 | v1.x    | ✅                 |
-| v0.9.x  | ✅ until **2026-12-21** (90 days after v1.0.0) |
-| v0.8.x  | ❌                 |
-| < v0.8  | ❌                 |
+| v0.9.x  | ❌ (ended 2026-12-21) |
+| < v0.9  | ❌                 |
 
 ## Reporting a Vulnerability
 

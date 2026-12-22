@@ -4,17 +4,15 @@
 
 ## Versões suportadas
 
-Correções de segurança entram na linha atual **v1.x**. A última linha de
-patches **v0.9.x** continua suportada por um tempo depois da `v1.0.0`, para
-que quem usa a 0.9 consiga migrar. As linhas 0.x mais antigas estão fora de
-suporte.
+Correções de segurança entram na linha atual **v1.x**. A linha de patches
+**v0.9.x** teve suporte por 90 dias depois da `v1.0.0` e saiu de suporte em
+2026-12-21; todas as linhas 0.x estão fora de suporte. Migre para a v1.x.
 
 | Versão  | Suportada          |
 |---------|--------------------|
 | v1.x    | ✅                 |
-| v0.9.x  | ✅ até **2026-12-21** (90 dias depois da v1.0.0) |
-| v0.8.x  | ❌                 |
-| < v0.8  | ❌                 |
+| v0.9.x  | ❌ (encerrado em 2026-12-21) |
+| < v0.9  | ❌                 |
 
 ## Reportando uma vulnerabilidade
 

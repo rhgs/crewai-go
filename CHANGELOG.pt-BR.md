@@ -7,7 +7,7 @@ segue o [Versionamento Semantico](https://semver.org/lang/pt-BR/).
 
 ## [Unreleased]
 
-## [v1.4.0] — 2026-12-13
+## [v1.4.0] — 2026-12-22
 
 Release aditiva sobre o contrato v1. Exige Go 1.26+ (sem mudança).
 `Flow.Resume` é novo; `Flow.Run` e todas as assinaturas existentes não mudam.
@@ -48,6 +48,10 @@ Um flow sem store se comporta exatamente como antes.
 - **Mudou:** um `ApproveFunc` que retorna `*BlockedError` agora bloqueia
   com o próprio motivo, em vez de "approval failed".
 - **Exemplos:** `examples/flow_resume`, `examples/flow_approval` (offline).
+
+### Segurança
+
+- A v0.9.x saiu de suporte em 2026-12-21 (veja `SECURITY.pt-BR.md`).
 
 ## [v1.3.0] — 2026-12-11
 
