@@ -352,6 +352,7 @@ race-clean, docs EN+PT, sem novas deps no core salvo aceite explícito).
 | P1 (v1.2.0) | **Contabilização de uso de tokens** | **Entregue na v1.2.0** (PRs #61–#63): [`PLAN.usage.pt-BR.md`](PLAN.usage.pt-BR.md) — canal `ReportUsage` via context, totais em `TaskOutput` / `CrewOutput`, D-U1–D-U10 |
 | P1 (v1.3.0) | **Hooks de execução** | **Entregue na v1.3.0** (PRs #66–#70): [`PLAN.hooks.pt-BR.md`](PLAN.hooks.pt-BR.md) — antes/depois da chamada ao modelo e à tool, bloqueio fail-closed, `RequireApproval`, D-H1–D-H12 |
 | P1 (v1.4.0) | **Persistência de Flow e pausa/retomada** | **Entregue na v1.4.0** (PRs #72–#76), decisões confirmadas em 2026-12-12: [`PLAN.persistence.pt-BR.md`](PLAN.persistence.pt-BR.md) — checkpoints nas barreiras, `Resume`, `Pause` / `PausingApproval` para aprovações demoradas, D-P1–D-P12 |
+| P1 (v1.5.0) | **Inspeção de estado de Flow** | **Proposto**: [`PLAN.inspect.pt-BR.md`](PLAN.inspect.pt-BR.md) — `CompareFlowState` / `CompareFlowCheckpoints`, `FileFlowStore` só leitura, `Runs`, `cmd/crewai-flow` (runs / states / state / diff); paridade com o CrewAI Python 1.15.52; D-I1–D-I10 em aberto |
 
 ## 7. Decisões em aberto
 
