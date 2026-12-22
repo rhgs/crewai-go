@@ -7,6 +7,16 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Added
+
+- **Comparing flow checkpoints** (`Plan/PLAN.inspect.md`,
+  [`docs/flows.md`](docs/flows.md#comparing-checkpoints)):
+  `CompareFlowState(before, after)` returns `[]FlowStateChange` (JSON
+  Pointer path, `added` / `removed` / `changed`, compact JSON on each side;
+  numbers by value; sorted; nil when equal). `CompareFlowCheckpoints(from,
+  to)` adds run status, step status changes, `GraphChanged` and the usage
+  delta. `MaxFlowStateDepth` (64).
+
 ## [v1.4.0] — 2026-12-22
 
 Additive release on the v1 contract. Requires Go 1.26+ (unchanged).
