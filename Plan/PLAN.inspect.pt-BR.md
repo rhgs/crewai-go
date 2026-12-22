@@ -2,7 +2,8 @@
 
 > **Idiomas:** [English](PLAN.inspect.md) · **Português** (atual)
 
-> **Status:** **Proposto** — alvo **v1.5.0**. Decisões D-I1–D-I10 em aberto (§9).
+> **Status:** **Em andamento** — alvo **v1.5.0**. Plano #77; PR 1 comparação a seguir.
+> **Decisões:** D-I1–D-I10 **confirmadas** (2026-12-22, §9).
 > **Relacionados:** `flow_store.go` (`FlowCheckpoint`, `FlowStore`, `MemoryFlowStore`), `flow_filestore.go` (`FileFlowStore`, `OpenFileFlowStore`), `Plan/PLAN.persistence.pt-BR.md` (D-P1–D-P12, v1.4.0), `redact.go`.
 > **Referência upstream:** CrewAI Python 1.15.52 (2026-12-11): `compare_flow_states(before, after)` com `FlowStateDiff` / `FlowStateChange` (PR #9453), `crewai flow state FLOW_UUID RECORD_ID` (inspeção só leitura, #9482), `crewai flow states FLOW_UUID --limit --offset` (#10318), `crewai flow diff FLOW_UUID BEFORE AFTER [--json]`.
 > **Restrições:** zero dependências externas; **v1.x é aditiva** — sem mudança na interface `FlowStore` (um método novo quebraria stores de terceiros) nem em assinaturas exportadas. Gates: cobertura ≥ 90% nos pacotes tocados, sem race, docs EN + pt-BR, CHANGELOG.
@@ -147,7 +148,7 @@ Comparação: adicionado/removido/alterado em profundidade, arrays como valor, n
 | **PR 2** | `WithFlowReadOnly`, `Runs`, `cmd/crewai-flow`, testes |
 | **PR 3** | Docs (EN/PT), CHANGELOG v1.5.0, release |
 
-## 9. Decisões (em aberto)
+## 9. Decisões (confirmadas em 2026-12-22)
 
 | ID | Decisão | Proposta | Alternativas |
 |---|---|---|---|

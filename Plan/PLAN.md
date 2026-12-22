@@ -361,7 +361,7 @@ unless explicitly accepted).
 | P1 (v1.2.0) | **Token usage accounting** | **Shipped in v1.2.0** (PRs #61–#63): [`PLAN.usage.md`](PLAN.usage.md) — `ReportUsage` context channel, totals on `TaskOutput` / `CrewOutput`, D-U1–D-U10 |
 | P1 (v1.3.0) | **Execution hooks** | **Shipped in v1.3.0** (PRs #66–#70): [`PLAN.hooks.md`](PLAN.hooks.md) — before/after model and tool call, fail-closed blocking, `RequireApproval`, D-H1–D-H12 |
 | P1 (v1.4.0) | **Flow persistence and pause/resume** | **Shipped in v1.4.0** (PRs #72–#76), decisions confirmed 2026-12-12: [`PLAN.persistence.md`](PLAN.persistence.md) — checkpoints at barriers, `Resume`, `Pause` / `PausingApproval` for long approvals, D-P1–D-P12 |
-| P1 (v1.5.0) | **Flow state inspection** | **Proposed**: [`PLAN.inspect.md`](PLAN.inspect.md) — `CompareFlowState` / `CompareFlowCheckpoints`, read-only `FileFlowStore`, `Runs`, `cmd/crewai-flow` (runs / states / state / diff); parity with CrewAI Python 1.15.52; D-I1–D-I10 open |
+| P1 (v1.5.0) | **Flow state inspection** | **In progress**, decisions confirmed 2026-12-22: [`PLAN.inspect.md`](PLAN.inspect.md) — `CompareFlowState` / `CompareFlowCheckpoints`, read-only `FileFlowStore`, `Runs`, `cmd/crewai-flow` (runs / states / state / diff); parity with CrewAI Python 1.15.52; D-I1–D-I10 |
 
 ## 7. Open decisions
 
