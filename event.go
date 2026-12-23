@@ -39,6 +39,11 @@ const (
 	// the step; Attrs: key, reason (redacted). Never the pause detail.
 	EventFlowPaused  = "flow_paused"
 	EventHookBlocked = "hook_blocked" // Attrs: point, reason, source, tool
+	// EventLLMFallback reports a fallback LLM moving to its next model
+	// (NewFallbackLLM). Attrs: from, to (models), attempt (the next
+	// attempt's number, 2 for the first fallback), reason (a class such as
+	// "status 503", "timeout", "network"; never provider text), purpose.
+	EventLLMFallback = "llm_fallback"
 )
 
 // CrewEvent is an exportable lifecycle record. Default fields are
