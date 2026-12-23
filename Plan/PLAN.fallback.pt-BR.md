@@ -2,7 +2,8 @@
 
 > **Languages:** [English](PLAN.fallback.md) · **Português** (atual)
 
-> **Status:** **Proposto** — alvo **v1.6.0**. Decisões D-L1–D-L14 **abertas** (§9), aguardando confirmação.
+> **Status:** **Em andamento** — alvo **v1.6.0**. Plano #81 (mergeado); próximo: PR 1 erros tipados dos provedores.
+> **Decisões:** D-L1–D-L14 **confirmadas** (2026-12-23, §9).
 > **Relacionados:** `llm.go` (`LLM`), `toolcall.go` (`ToolCallingLLM`), `stream.go` (`StreamingLLM`), `websearch.go` (`WebSearcher`), `invoke.go` (`hookedModelCall`, `withModelCallEvents`), `usage.go` (`ReportUsage`), provedores em `llm/*`, `redact.go`.
 > **Referência upstream:** o CrewAI Python não tem configuração documentada de fallback no `LLM` nem na `Crew` (conferido em 2026-12-23). Quem precisa escreve um wrapper que captura a exceção do provedor e chama um segundo `LLM`, ou usa um `Router` do LiteLLM com `fallbacks` (a DataRobot oferece um helper para CrewAI baseado nele). Este plano traz o wrapper para dentro da biblioteca.
 > **Restrições:** zero dependências externas; **a v1.x é aditiva** — nenhuma mudança na interface `LLM` nem em assinaturas exportadas, e as **mensagens de erro dos provedores continuam as mesmas**. Gates: cobertura ≥ 90% nos pacotes tocados, sem race, docs EN + pt-BR, CHANGELOG.
@@ -230,7 +231,7 @@ de conexão, e `err.Error()` sem mudança. Cobertura ≥ 90%.
 | **PR 2** | `NewFallbackLLM`, política, cooldown, capacidades, streaming, eventos, testes |
 | **PR 3** | Docs (EN/PT), `examples/llm_fallback`, SECURITY, CHANGELOG v1.6.0, release |
 
-## 9. Decisões (abertas)
+## 9. Decisões (confirmadas em 2026-12-23)
 
 | ID | Decisão | Proposta | Alternativas |
 |---|---|---|---|
