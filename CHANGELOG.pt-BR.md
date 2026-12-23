@@ -7,6 +7,13 @@ segue o [Versionamento Semantico](https://semver.org/lang/pt-BR/).
 
 ## [Unreleased]
 
+## [v1.5.0] — 2026-12-23
+
+Release aditiva sobre o contrato v1. Exige Go 1.26+ (sem mudança).
+Inspeção de estado de Flow (`Plan/PLAN.inspect.pt-BR.md`, PRs #77–#80),
+paridade com o `compare_flow_states` e a CLI de checkpoints do CrewAI
+Python 1.15.52.
+
 ### Adicionado
 
 - **Comparação de checkpoints de Flow** (`Plan/PLAN.inspect.pt-BR.md`,
@@ -23,9 +30,22 @@ segue o [Versionamento Semantico](https://semver.org/lang/pt-BR/).
   ordenados e paginados (fora da interface `FlowStore`).
   `RedactFlowCheckpoint` mascara texto com cara de token num checkpoint
   (strings do estado, erros, texto de pausas e feedback).
-- **`cmd/crewai-flow`**: CLI só leitura para um `FileFlowStore` —
-  `runs`, `states`, `state` e `diff`, com `-json` e `-redact`. A saída em
-  texto escapa caracteres de controle e bidirecionais.
+- **`cmd/crewai-flow`** ([`docs/pt-BR/flows.md`](docs/pt-BR/flows.md#inspecionando-execuções)):
+  CLI só leitura para um `FileFlowStore` — `runs`, `states`, `state` e
+  `diff`, com `-json` e `-redact`. A saída em texto escapa caracteres de
+  controle e bidirecionais. Instale com `go install
+  github.com/rhgs/crewai-go/cmd/crewai-flow@latest`.
+
+### Alterado
+
+- O `examples/flow_approval` imprime a diferença de checkpoints entre a
+  pausa e o fim da execução.
+
+### Segurança
+
+- A CLI de inspeção nunca escreve no store e escapa caracteres de controle
+  e bidi do terminal; o `-redact` mascara valores com cara de token
+  (best-effort). Veja "Inspeção de checkpoints" no SECURITY.
 
 ## [v1.4.0] — 2026-12-22
 
@@ -786,7 +806,8 @@ Primeira release pública: um port idiomático do núcleo do framework CrewAI pa
   chamadas entre agentes em tempo de execução), sem streaming, memória apenas em
   processo, sem function calling nativo. Veja `Plan/PLAN.md` para o roadmap completo.
 
-[Unreleased]: https://github.com/rhgs/crewai-go/compare/v1.4.0...HEAD
+[Unreleased]: https://github.com/rhgs/crewai-go/compare/v1.5.0...HEAD
+[v1.5.0]: https://github.com/rhgs/crewai-go/compare/v1.4.0...v1.5.0
 [v1.4.0]: https://github.com/rhgs/crewai-go/compare/v1.3.0...v1.4.0
 [v1.3.0]: https://github.com/rhgs/crewai-go/compare/v1.2.0...v1.3.0
 [v1.2.0]: https://github.com/rhgs/crewai-go/compare/v1.1.0...v1.2.0

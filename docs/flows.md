@@ -134,6 +134,8 @@ or record the side effect in `S` and skip it when it is already there.
 - `WithFlowKeep(n)` keeps the last `n` checkpoints of each run.
   `WithFlowMaxCheckpointBytes(n)` (default 8 MiB) caps one checkpoint, on
   save and before decoding on load.
+- `WithFlowReadOnly()` opens an existing store for reading only; see
+  [Inspecting runs](#inspecting-runs).
 
 A custom store must make `Save` fail with an error matching
 `ErrFlowConflict` unless the checkpoint's `Seq` is exactly the last saved
@@ -175,6 +177,68 @@ for _, c := range d.State {
   `MaxFlowStateDepth` (64) are errors; checkpoints of different runs return
   an error matching `ErrFlowMismatch`. `GraphChanged` is set when the step
   graph fingerprints differ.
+
+Available since **v1.5.0**.
+
+### Inspecting runs
+
+`cmd/crewai-flow` reads a `FileFlowStore` from the shell. It opens the store
+read-only: it never creates, writes or deletes anything, so it is safe to
+point at a directory a running flow is writing to.
+
+```sh
+go install github.com/rhgs/crewai-go/cmd/crewai-flow@latest
+
+crewai-flow runs   DIR [-after RUNID] [-limit N] [-json]
+crewai-flow states DIR RUNID [-after SEQ] [-limit N] [-json]
+crewai-flow state  DIR RUNID [SEQ] [-json] [-redact]   # SEQ omitted = latest
+crewai-flow diff   DIR RUNID FROM TO [-json] [-redact]
+```
+
+Output for `examples/flow_approval` run with `FLOW_DIR=/tmp/flows`:
+
+```text
+$ crewai-flow states /tmp/flows 18ef7edcc0910949a0fc2b6af1de3b12
+1	2026-12-23T14:58:48Z	running	0/2 steps done
+2	2026-12-23T14:58:48Z	running	1/2 steps done
+3	2026-12-23T14:58:48Z	paused	1/2 steps done, 1 paused
+4	2026-12-23T14:58:48Z	running	2/2 steps done
+5	2026-12-23T14:58:48Z	completed	2/2 steps done
+
+$ crewai-flow diff /tmp/flows 18ef7edcc0910949a0fc2b6af1de3b12 3 5
+Run: 18ef7edcc0910949a0fc2b6af1de3b12  from seq 3 (paused) to seq 5 (completed)
+~ /result: "" -> "published: v1.4.0: flow checkpoints, resume and pause"
+steps: release pending -> done
+usage: +0 tokens in +0 requests
+```
+
+`+` marks an added key, `-` a removed one and `~` a changed value. `-json`
+prints `[]string`, a per-checkpoint summary, a `FlowCheckpoint` or a
+`FlowCheckpointDiff`. Exit status is 1 on an error and 2 on a usage error.
+
+- **Secrets.** Checkpoints hold the state as saved, and the CLI prints it.
+  `-redact` masks token-like values (API keys, bearer tokens, secret query
+  parameters) with `RedactFlowCheckpoint`; it is best-effort, not a
+  confidentiality boundary.
+- **Terminal safety.** Text output escapes control characters and
+  bidirectional overrides (`\x1b`, `\u202e`, ...), so a state value cannot
+  move the cursor or reorder what the terminal shows. `-json` escapes them
+  too.
+
+The same building blocks in Go:
+
+```go
+store, err := crewai.OpenFileFlowStore(dir, crewai.WithFlowReadOnly())
+ids, err := store.Runs(ctx, "", 50)            // run IDs, sorted; pass the last as after for the next page
+cp, err := store.Load(ctx, ids[0], 0)
+safe, err := crewai.RedactFlowCheckpoint(cp)   // copy with token-like text masked
+```
+
+- `WithFlowReadOnly()`: the directory must exist; `Save` fails with an
+  error matching `ErrFlowStore`; old temporary files are left alone.
+- `Runs` lists directories whose names are valid run IDs (files and
+  symbolic links are skipped), 50 by default and 500 at most. It is a
+  `FileFlowStore` method, not part of `FlowStore`.
 
 ### Events
 

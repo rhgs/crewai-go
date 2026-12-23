@@ -113,12 +113,12 @@ crewai (raiz)          Agent, Task, Crew, Process, Tool, Memory/MemoryStore/Memo
 - [x] Documentação: README + guias bilíngues + MCP + SECURITY + flows/rag/declarative/training; 27 exemplos.
 - [x] `go build`, `go vet` e `go test ./...` limpos.
 
-### Snapshot de maturidade (2026-12-22 — v1.4.0)
+### Snapshot de maturidade (2026-12-23 — v1.5.0)
 
 | Métrica | Valor |
 |---------|-------|
-| Última release | **v1.4.0** (2026-12-22) — persistência de Flow e pausa/retomada (PRs #72–#76) |
-| Release anterior | v1.3.0 (2026-12-11) — hooks de execução (PRs #66–#70) |
+| Última release | **v1.5.0** (2026-12-23) — inspeção de estado de Flow: diff de checkpoints e a CLI `crewai-flow` (PRs #77–#80) |
+| Release anterior | v1.4.0 (2026-12-22) — persistência de Flow e pausa/retomada (PRs #72–#76) |
 | LOC Go (aprox.) | ~25k+ |
 | Dependências externas | 0 (stdlib) |
 | Cobertura — núcleo (`crewai`) | ~95% |
@@ -191,7 +191,7 @@ sugerida (maior impacto / menor esforço primeiro):
 - [x] **JSON Schema expandido** + `WithStrictSchema`.
 - [x] **`RedactHandler`**, jail OutputFile, single-flight do Kickoff.
 - [x] **Tool de delegação** `delegate_to_coworker` + `EnableDelegationTool`.
-- [x] Tags **v0.1.0 … v1.4.0**; docs bilíngues; CI + CodeQL.
+- [x] Tags **v0.1.0 … v1.5.0**; docs bilíngues; CI + CodeQL.
 
 ### P0 — Publicação e fundamentos
 
@@ -352,7 +352,7 @@ race-clean, docs EN+PT, sem novas deps no core salvo aceite explícito).
 | P1 (v1.2.0) | **Contabilização de uso de tokens** | **Entregue na v1.2.0** (PRs #61–#63): [`PLAN.usage.pt-BR.md`](PLAN.usage.pt-BR.md) — canal `ReportUsage` via context, totais em `TaskOutput` / `CrewOutput`, D-U1–D-U10 |
 | P1 (v1.3.0) | **Hooks de execução** | **Entregue na v1.3.0** (PRs #66–#70): [`PLAN.hooks.pt-BR.md`](PLAN.hooks.pt-BR.md) — antes/depois da chamada ao modelo e à tool, bloqueio fail-closed, `RequireApproval`, D-H1–D-H12 |
 | P1 (v1.4.0) | **Persistência de Flow e pausa/retomada** | **Entregue na v1.4.0** (PRs #72–#76), decisões confirmadas em 2026-12-12: [`PLAN.persistence.pt-BR.md`](PLAN.persistence.pt-BR.md) — checkpoints nas barreiras, `Resume`, `Pause` / `PausingApproval` para aprovações demoradas, D-P1–D-P12 |
-| P1 (v1.5.0) | **Inspeção de estado de Flow** | **Em andamento**, decisões confirmadas em 2026-12-22: [`PLAN.inspect.pt-BR.md`](PLAN.inspect.pt-BR.md) — `CompareFlowState` / `CompareFlowCheckpoints`, `FileFlowStore` só leitura, `Runs`, `cmd/crewai-flow` (runs / states / state / diff); paridade com o CrewAI Python 1.15.52; D-I1–D-I10 |
+| P1 (v1.5.0) | **Inspeção de estado de Flow** | **Entregue na v1.5.0** (PRs #77–#80), decisões confirmadas em 2026-12-22: [`PLAN.inspect.pt-BR.md`](PLAN.inspect.pt-BR.md) — `CompareFlowState` / `CompareFlowCheckpoints`, `FileFlowStore` só leitura, `Runs`, `cmd/crewai-flow` (runs / states / state / diff); paridade com o CrewAI Python 1.15.52; D-I1–D-I10 |
 
 ## 7. Decisões em aberto
 

@@ -8,6 +8,7 @@
 //	go run ./examples/flow_approval
 //	go run ./examples/flow_approval -deny          # reject instead
 //	FLOW_DIR=/tmp/flows go run ./examples/flow_approval
+//	go run ./cmd/crewai-flow states /tmp/flows RUNID   # inspect the run
 package main
 
 import (
@@ -114,6 +115,25 @@ func main() {
 		fail(err)
 	}
 	fmt.Printf("resumed: approved=%v result=%q (tool ran %d times)\n", decision.Approved, res2.State.Result, published)
+
+	// What changed between the pause and the end of the run. The same
+	// report from the shell: crewai-flow diff "$FLOW_DIR" RUNID FROM TO
+	paused, err := store2.Load(ctx, res.RunID, res.Seq)
+	if err != nil {
+		fail(err)
+	}
+	last, err := store2.Load(ctx, res.RunID, 0)
+	if err != nil {
+		fail(err)
+	}
+	d, err := crewai.CompareFlowCheckpoints(paused, last)
+	if err != nil {
+		fail(err)
+	}
+	fmt.Printf("checkpoint %d (%s) -> %d (%s):\n", d.From, d.FromStatus, d.To, d.ToStatus)
+	for _, c := range d.State {
+		fmt.Printf("  %s %s: %s -> %s\n", c.Kind, c.Path, c.Before, c.After)
+	}
 }
 
 func fail(err error) {

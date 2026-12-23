@@ -2,7 +2,7 @@
 
 > **Languages:** **English** (current) · [Português](PLAN.inspect.pt-BR.md)
 
-> **Status:** **In progress** — target **v1.5.0**. Plan #77 (merged); PR 1 comparison #78 (merged); PR 2 read-only store and CLI open.
+> **Status:** **Shipped in v1.5.0** (2026-12-23): plan #77, PR 1 comparison #78, PR 2 read-only store and CLI #79, PR 3 docs and release #80.
 > **Decisions:** D-I1–D-I10 **confirmed** (2026-12-22, §9).
 > **Related:** `flow_store.go` (`FlowCheckpoint`, `FlowStore`, `MemoryFlowStore`), `flow_filestore.go` (`FileFlowStore`, `OpenFileFlowStore`), `Plan/PLAN.persistence.md` (D-P1–D-P12, v1.4.0), `redact.go`.
 > **Upstream reference:** CrewAI Python 1.15.52 (2026-12-11): `compare_flow_states(before, after)` with `FlowStateDiff` / `FlowStateChange` (PR #9453), `crewai flow state FLOW_UUID RECORD_ID` (read-only inspection, #9482), `crewai flow states FLOW_UUID --limit --offset` (#10318), `crewai flow diff FLOW_UUID BEFORE AFTER [--json]`.
@@ -174,6 +174,10 @@ Compare: added/removed/changed at depth, arrays as values, numbers `1` vs `1.0`,
 - `runs` prints run IDs only; `states` prints one line per checkpoint (seq, time, status, steps done, pauses, failures), and its `-json` is that summary, not whole checkpoints. `states` of an unknown run is an error.
 - Flags may come before or after the positional arguments. `-h` / `help` print usage and exit 0.
 - `-json` escapes C1 controls, bidi characters and invalid UTF-8 on top of `encoding/json`; text output also escapes newlines and tabs inside values.
+
+### 9.3 Implementation notes (PR 3)
+
+- The example output lives in `examples/flow_approval` (it has a pause worth diffing) instead of `examples/flow_resume`.
 
 ## 10. Documentation plan
 

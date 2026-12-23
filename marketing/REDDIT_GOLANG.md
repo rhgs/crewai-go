@@ -1,13 +1,13 @@
 # r/golang draft — "Show & Tell"
 
 **Title:**
-crewai-go v1.4.0: idiomatic Go port of CrewAI — zero deps, stdlib only, now with durable flows
+crewai-go v1.5.0: idiomatic Go port of CrewAI — zero deps, stdlib only, durable flows you can inspect
 
 **Body:**
 
 Hi r/golang,
 
-I just released **v1.4.0** of `crewai-go`, an idiomatic Go port of
+I just released **v1.5.0** of `crewai-go`, an idiomatic Go port of
 [CrewAI](https://github.com/crewAIInc/crewAI). It's a multi-agent
 orchestration framework where you assemble teams of agents that
 collaborate via LLMs to complete complex tasks.
@@ -25,7 +25,7 @@ What makes it interesting for the Go community:
 - **`-race`** tested on Go 1.26 and 1.27, **~95% coverage**, hard **90%
   gate** in CI.
 
-New in v1.4.0 — checkpoints and resume for `Flow[S]`:
+Since v1.4.0 — checkpoints and resume for `Flow[S]`:
 
 ```go
 store, _ := crewai.OpenFileFlowStore("/var/lib/myapp/flows")
@@ -45,6 +45,20 @@ Human approvals no longer hold a goroutine: with
 the flow, and `flow.Resume(ctx, runID, crewai.FlowFeedback{Key: k,
 Approved: true})` continues it, hours later or in another process. The
 tool never runs without the decision.
+
+New in v1.5.0 — see what a run did, from the shell or from Go:
+
+```
+$ crewai-flow diff /var/lib/myapp/flows RUNID 3 5
+Run: RUNID  from seq 3 (paused) to seq 5 (completed)
+~ /result: "" -> "published: ..."
+steps: release pending -> done
+usage: +1240 tokens in +3 requests
+```
+
+The CLI opens the store read-only (nothing is created, written or deleted)
+and escapes control and bidi characters, so state values can't drive your
+terminal. `crewai.CompareFlowCheckpoints` gives the same diff in Go.
 
 Since v1.3.0 — execution hooks on every model and tool call:
 
@@ -79,7 +93,7 @@ What else ships:
 - Bilingual docs (EN + pt-BR).
 
 Repo: https://github.com/rhgs/crewai-go
-Release notes: https://github.com/rhgs/crewai-go/releases/tag/v1.4.0
+Release notes: https://github.com/rhgs/crewai-go/releases/tag/v1.5.0
 
 Quick start:
 
