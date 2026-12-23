@@ -2,7 +2,7 @@
 
 > **Languages:** **English** (current) · [Português](PLAN.fallback.pt-BR.md)
 
-> **Status:** **In progress** — target **v1.6.0**. Plan #81 (merged); PR 1 typed provider errors open.
+> **Status:** **In progress** — target **v1.6.0**. Plan #81 (merged); PR 1 typed provider errors #82 (merged); PR 2 fallback wrapper open.
 > **Decisions:** D-L1–D-L14 **confirmed** (2026-12-23, §9).
 > **Related:** `llm.go` (`LLM`), `toolcall.go` (`ToolCallingLLM`), `stream.go` (`StreamingLLM`), `websearch.go` (`WebSearcher`), `invoke.go` (`hookedModelCall`, `withModelCallEvents`), `usage.go` (`ReportUsage`), `llm/*` providers, `redact.go`.
 > **Upstream reference:** CrewAI Python has no documented fallback setting on `LLM` or `Crew` (checked 2026-12-23). Users write a wrapper that catches the provider exception and calls a second `LLM`, or use a LiteLLM `Router` with `fallbacks` (DataRobot ships a CrewAI helper built on it). This plan makes the wrapper part of the library.
@@ -249,6 +249,15 @@ Coverage ≥ 90%.
 - xAI and OrcaRouter report their own names through a new `openai.WithProviderName` option instead of rewriting errors (stream errors included).
 - Not ProviderErrors: missing credentials, request encoding, an empty `choices` list. The fallback policy treats untyped errors as worth a fallback (D-L4).
 - OrcaRouter already offers gateway-side fallback (`orcarouter.WithFallbackModels`); `NewFallbackLLM` also covers provider-level failures of the gateway itself.
+
+### 9.2 Implementation notes (PR 2)
+
+- **Tool call IDs (D-L8).** The replay test found the case the plan feared: Ollama assigns no IDs, and OpenAI and Anthropic reject a tool result without one. For every model but the primary, `CallWithTools` sends a copy of the history with missing IDs filled (`call_fb_<message>_<call>`, stable across turns; results matched by tool name, else the first open call). Provider-assigned IDs are sent as they are; the caller's messages are never modified.
+- When the policy refuses an error after an earlier fallback, the result is a `*FallbackError` with the attempts so far; a single attempt returns its error unchanged.
+- `ErrEmptyResponse` (exported, so custom policies can match it) replaces an empty `Call` text or a nil `CallWithTools` response.
+- `llm_fallback` carries the call's task, agent, iteration and purpose through an internal ctx value set by `withModelCallEvents`, which also reads back `served_by`. A fallback LLM used outside a Kickoff emits the event without those fields.
+- `DeadlineExceeded` is a fallback reason (an HTTP client timeout looks like one); the caller's own deadline is caught by the ctx check before the policy runs.
+- `invoke_guard_test.go` allows `llm_fallback.go`: its calls happen inside the model call `invoke.go` already wrapped.
 
 ## 10. Documentation plan
 

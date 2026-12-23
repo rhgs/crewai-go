@@ -18,6 +18,19 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   with `errors.As`. The error text is unchanged, and `errors.Is` still sees
   `context.Canceled` / `DeadlineExceeded`. `openai.WithProviderName` sets
   `Provider` for OpenAI-compatible endpoints (xAI and OrcaRouter use it).
+- **LLM fallback** (`Plan/PLAN.fallback.md`, D-L1–D-L11):
+  `NewFallbackLLM(primary, fallbacks, opts...)` is an `LLM` that tries each
+  model in order. `DefaultFallbackPolicy` moves on for network errors,
+  timeouts, empty responses, incomplete streams and provider errors other
+  than 400/413/422; never after the caller's ctx is done.
+  `WithFallbackPolicy`, `WithFallbackCooldown` (a failed model goes to the
+  end of the order for a while). The result implements `ToolCallingLLM`,
+  `StreamingLLM` and `WebSearcher` only when every model does; a stream
+  falls back only before its first chunk. Tool call IDs missing from the
+  history (Ollama) are filled in for the next provider. `*FallbackError`
+  lists every attempt; `ErrEmptyResponse`. New `llm_fallback` event
+  (`from`, `to`, `attempt`, `reason`, `purpose`) and `served_by` attr on
+  `llm_call_completed`.
 
 ## [v1.5.0] — 2026-12-23
 

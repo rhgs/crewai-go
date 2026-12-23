@@ -195,8 +195,13 @@ func withModelCallEvents(ctx context.Context, a *Agent, t *Task, purpose string,
 		err = ErrNoLLM
 	} else {
 		callUsage := &UsageCollector{}
-		err = call(ContextWithUsage(ctx, callUsage), llm)
+		info := &modelCallInfo{task: taskName, agent: agentRole, purpose: purpose, iteration: iteration}
+		callCtx := context.WithValue(ContextWithUsage(ctx, callUsage), modelCallKey{}, info)
+		err = call(callCtx, llm)
 		usageAttrs(attrs, callUsage.Total())
+		if s := info.served(); s != "" {
+			attrs["served_by"] = s
+		}
 	}
 	ev := CrewEvent{
 		Type:       EventLLMCallCompleted,

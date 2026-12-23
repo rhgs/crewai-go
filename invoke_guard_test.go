@@ -13,7 +13,9 @@ import (
 // are dispatched there, so a direct call would silently bypass them.
 func TestNoDirectModelOrToolCalls(t *testing.T) {
 	direct := regexp.MustCompile(`\.LLM\.Call\(|\.CallWithTools\(ctx|\btool\.Call\(`)
-	allowed := map[string]bool{"invoke.go": true}
+	// llm_fallback.go is an LLM implementation: its calls happen inside
+	// the model call that invoke.go already wrapped in hooks and events.
+	allowed := map[string]bool{"invoke.go": true, "llm_fallback.go": true}
 	files, err := filepath.Glob("*.go")
 	if err != nil {
 		t.Fatal(err)
