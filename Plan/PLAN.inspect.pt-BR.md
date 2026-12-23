@@ -2,7 +2,7 @@
 
 > **Idiomas:** [English](PLAN.inspect.md) · **Português** (atual)
 
-> **Status:** **Em andamento** — alvo **v1.5.0**. Plano #77 (mergeado); PR 1 comparação aberto.
+> **Status:** **Em andamento** — alvo **v1.5.0**. Plano #77 (mergeado); PR 1 comparação #78 (mergeado); PR 2 store só leitura e CLI aberto.
 > **Decisões:** D-I1–D-I10 **confirmadas** (2026-12-22, §9).
 > **Relacionados:** `flow_store.go` (`FlowCheckpoint`, `FlowStore`, `MemoryFlowStore`), `flow_filestore.go` (`FileFlowStore`, `OpenFileFlowStore`), `Plan/PLAN.persistence.pt-BR.md` (D-P1–D-P12, v1.4.0), `redact.go`.
 > **Referência upstream:** CrewAI Python 1.15.52 (2026-12-11): `compare_flow_states(before, after)` com `FlowStateDiff` / `FlowStateChange` (PR #9453), `crewai flow state FLOW_UUID RECORD_ID` (inspeção só leitura, #9482), `crewai flow states FLOW_UUID --limit --offset` (#10318), `crewai flow diff FLOW_UUID BEFORE AFTER [--json]`.
@@ -168,6 +168,13 @@ Comparação: adicionado/removido/alterado em profundidade, arrays como valor, n
 - O `FlowCheckpointDiff` usa `FromStatus` / `ToStatus` em vez do `Status [2]FlowRunStatus` do esboço, e acrescenta `RunID` e `GraphChanged`.
 - Números são canonizados como sinal + dígitos significativos + expoente (sem `math/big`): exato, e um expoente enorme não deixa a comparação lenta. Expoentes além de ±2^40 comparam como escritos.
 - As listas de pausas e feedback não são comparadas; o `CompareFlowState` cobre o estado, e `Steps` os status dos passos.
+
+### 9.2 Notas de implementação (PR 2)
+
+- O `-redact` precisa do mascaramento da biblioteca em outro pacote, então ele é exportado como `RedactFlowCheckpoint(cp) (FlowCheckpoint, error)`: mascara as strings do estado (as chaves ficam), os erros de passos e traces e o texto de pausas e feedback, sem o limite de 160 caracteres da redação de logs.
+- `runs` imprime só os IDs; `states` imprime uma linha por checkpoint (seq, hora, status, passos concluídos, pausas, falhas), e o `-json` dele é esse resumo, não os checkpoints inteiros. `states` de uma execução desconhecida é erro.
+- As flags podem vir antes ou depois dos argumentos posicionais. `-h` / `help` mostram o uso e saem com 0.
+- O `-json` escapa controles C1, caracteres bidi e UTF-8 inválido além do que o `encoding/json` já faz; a saída em texto também escapa quebras de linha e tabs dentro dos valores.
 
 ## 10. Plano de documentação
 

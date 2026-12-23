@@ -41,30 +41,39 @@ func redactError(err error) error {
 // Strings are kept readable by keeping the first and last 4 characters of
 // any redacted token when the token is long enough.
 func redactString(s string) string {
+	s = redactSecrets(s)
+	// Cap the length with a word-boundary aware ellipsis.
+	if len(s) > 160 {
+		s = s[:157] + "..."
+	}
+	return s
+}
+
+var (
+	// Long alphanumeric sequences (likely API keys / tokens). Internal
+	// `-`, `_`, `.` are allowed so things like sk-proj-xxx are caught.
+	redactLongToken = regexp.MustCompile(`[A-Za-z0-9_\-.]{20,}`)
+	// Bearer tokens; only the token portion is replaced.
+	redactBearer = regexp.MustCompile(`(Bearer\s+)[A-Za-z0-9._\-]+`)
+	// key=value in query strings where value is long alphanumeric.
+	redactQueryKV = regexp.MustCompile(`([?&](?:api_?key|token|key|secret)=)[A-Za-z0-9._\-]+`)
+)
+
+// redactSecrets masks token-like substrings of s without capping its
+// length. See redactString.
+func redactSecrets(s string) string {
 	if s == "" {
 		return s
 	}
-	// Mask long alphanumeric sequences (likely API keys / tokens).
-	// We allow internal `-`, `_`, `.` so things like sk-proj-xxx are caught.
-	longToken := regexp.MustCompile(`[A-Za-z0-9_\-.]{20,}`)
-	s = longToken.ReplaceAllStringFunc(s, func(m string) string {
+	s = redactLongToken.ReplaceAllStringFunc(s, func(m string) string {
 		if len(m) >= 24 {
 			// Keep first 4 and last 4 visible to preserve identifiability.
 			return m[:4] + "…[REDACTED]…" + m[len(m)-4:]
 		}
 		return "[REDACTED]"
 	})
-	// Mask Bearer tokens. Only the token portion is replaced.
-	bearer := regexp.MustCompile(`(Bearer\s+)[A-Za-z0-9._\-]+`)
-	s = bearer.ReplaceAllString(s, "${1}[REDACTED]")
-	// Mask key=value in query strings where value is long alphanumeric.
-	queryKV := regexp.MustCompile(`([?&](?:api_?key|token|key|secret)=)[A-Za-z0-9._\-]+`)
-	s = queryKV.ReplaceAllString(s, "${1}[REDACTED]")
-	// Cap the length with a word-boundary aware ellipsis.
-	if len(s) > 160 {
-		s = s[:157] + "..."
-	}
-	return s
+	s = redactBearer.ReplaceAllString(s, "${1}[REDACTED]")
+	return redactQueryKV.ReplaceAllString(s, "${1}[REDACTED]")
 }
 
 // RedactHandler wraps inner and applies redactString to the record message

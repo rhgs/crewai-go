@@ -37,6 +37,7 @@ type FileFlowStore struct {
 	root     string
 	keep     int
 	maxBytes int
+	readOnly bool
 	mu       sync.Mutex
 }
 
@@ -54,6 +55,15 @@ func WithFlowKeep(n int) FileFlowStoreOption {
 	}
 }
 
+// WithFlowReadOnly opens the store for reading only (D-I6): the root must
+// already exist (nothing is created), Save fails with an error matching
+// ErrFlowStore, and leftover temporary files are never cleaned up. Load,
+// History and Runs work as usual. Use it to inspect a store that a running
+// flow may be writing to.
+func WithFlowReadOnly() FileFlowStoreOption {
+	return func(s *FileFlowStore) { s.readOnly = true }
+}
+
 // DefaultMaxFlowCheckpointBytes caps one encoded checkpoint (8 MiB).
 const DefaultMaxFlowCheckpointBytes = 8 << 20
 
@@ -69,7 +79,8 @@ func WithFlowMaxCheckpointBytes(n int) FileFlowStoreOption {
 }
 
 // OpenFileFlowStore opens (or creates, with mode 0700) a FileFlowStore
-// rooted at dir. The mode of an existing dir is left as it is.
+// rooted at dir. The mode of an existing dir is left as it is. With
+// WithFlowReadOnly the root must exist and nothing is created.
 func OpenFileFlowStore(dir string, opts ...FileFlowStoreOption) (*FileFlowStore, error) {
 	dir = strings.TrimSpace(dir)
 	if dir == "" {
@@ -79,12 +90,22 @@ func OpenFileFlowStore(dir string, opts ...FileFlowStoreOption) (*FileFlowStore,
 	if err != nil {
 		return nil, errFlowStore("root", err)
 	}
-	if err := os.MkdirAll(abs, 0o700); err != nil {
-		return nil, errFlowStore("root", err) // the caller chose this path
-	}
 	s := &FileFlowStore{root: abs, maxBytes: DefaultMaxFlowCheckpointBytes}
 	for _, o := range opts {
 		o(s)
+	}
+	if s.readOnly {
+		fi, err := os.Stat(abs)
+		if err != nil {
+			return nil, errFlowStore("root", err) // the caller chose this path
+		}
+		if !fi.IsDir() {
+			return nil, fmt.Errorf("%w: root is not a directory", ErrFlowStore)
+		}
+		return s, nil
+	}
+	if err := os.MkdirAll(abs, 0o700); err != nil {
+		return nil, errFlowStore("root", err) // the caller chose this path
 	}
 	return s, nil
 }
@@ -173,6 +194,9 @@ func (s *FileFlowStore) seqs(dir string) ([]int, error) {
 func (s *FileFlowStore) Save(ctx context.Context, cp FlowCheckpoint) error {
 	if err := ctx.Err(); err != nil {
 		return err
+	}
+	if s.readOnly {
+		return fmt.Errorf("%w: store is read-only", ErrFlowStore)
 	}
 	dir, err := s.runDir(cp.RunID)
 	if err != nil {
@@ -384,6 +408,35 @@ func (s *FileFlowStore) History(ctx context.Context, runID string, after, limit 
 			return nil, err
 		}
 		out = append(out, cp)
+		if len(out) == limit {
+			break
+		}
+	}
+	return out, nil
+}
+
+// Runs returns up to limit run IDs of the store that sort after after,
+// in ascending order (D-I7); pass the last ID of a page as after to get
+// the next one. A limit <= 0 means 50; limits above 500 are capped at 500.
+// Only directories whose names are valid run IDs are listed: files,
+// symbolic links and other names are skipped. Runs is not part of
+// FlowStore.
+func (s *FileFlowStore) Runs(ctx context.Context, after string, limit int) ([]string, error) {
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
+	limit = flowHistoryLimit(limit)
+	entries, err := os.ReadDir(s.root)
+	if err != nil {
+		return nil, s.fsErr("list", err)
+	}
+	out := []string{}
+	for _, e := range entries { // ReadDir sorts by name
+		name := e.Name()
+		if !e.IsDir() || name <= after || validFlowRunID(name) != nil {
+			continue
+		}
+		out = append(out, name)
 		if len(out) == limit {
 			break
 		}

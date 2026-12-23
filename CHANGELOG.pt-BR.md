@@ -16,6 +16,16 @@ segue o [Versionamento Semantico](https://semver.org/lang/pt-BR/).
   números pelo valor; ordenado; nil quando iguais). `CompareFlowCheckpoints(from,
   to)` acrescenta status da execução, mudanças de status dos passos,
   `GraphChanged` e a diferença de uso. `MaxFlowStateDepth` (64).
+- **Store só leitura e listagem de execuções**: `WithFlowReadOnly()` abre
+  um `FileFlowStore` sem criar a raiz; o `Save` falha com `ErrFlowStore` e
+  arquivos temporários antigos não são apagados.
+  `(*FileFlowStore).Runs(ctx, after, limit)` lista os IDs de execução,
+  ordenados e paginados (fora da interface `FlowStore`).
+  `RedactFlowCheckpoint` mascara texto com cara de token num checkpoint
+  (strings do estado, erros, texto de pausas e feedback).
+- **`cmd/crewai-flow`**: CLI só leitura para um `FileFlowStore` —
+  `runs`, `states`, `state` e `diff`, com `-json` e `-redact`. A saída em
+  texto escapa caracteres de controle e bidirecionais.
 
 ## [v1.4.0] — 2026-12-22
 
