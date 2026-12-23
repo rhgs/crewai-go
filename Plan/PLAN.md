@@ -362,6 +362,7 @@ unless explicitly accepted).
 | P1 (v1.3.0) | **Execution hooks** | **Shipped in v1.3.0** (PRs #66–#70): [`PLAN.hooks.md`](PLAN.hooks.md) — before/after model and tool call, fail-closed blocking, `RequireApproval`, D-H1–D-H12 |
 | P1 (v1.4.0) | **Flow persistence and pause/resume** | **Shipped in v1.4.0** (PRs #72–#76), decisions confirmed 2026-12-12: [`PLAN.persistence.md`](PLAN.persistence.md) — checkpoints at barriers, `Resume`, `Pause` / `PausingApproval` for long approvals, D-P1–D-P12 |
 | P1 (v1.5.0) | **Flow state inspection** | **Shipped in v1.5.0** (PRs #77–#80), decisions confirmed 2026-12-22: [`PLAN.inspect.md`](PLAN.inspect.md) — `CompareFlowState` / `CompareFlowCheckpoints`, read-only `FileFlowStore`, `Runs`, `cmd/crewai-flow` (runs / states / state / diff); parity with CrewAI Python 1.15.52; D-I1–D-I10 |
+| P1 (v1.6.0) | **LLM fallback** | **In progress**, decisions confirmed 2026-12-23: [`PLAN.fallback.md`](PLAN.fallback.md) — `NewFallbackLLM(primary, fallbacks, opts...)`, `DefaultFallbackPolicy`, cooldown, abilities = intersection, `llm_fallback` event; typed `*ProviderError` in every provider; D-L1–D-L14 |
 
 ## 7. Open decisions
 
