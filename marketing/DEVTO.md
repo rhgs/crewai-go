@@ -110,7 +110,7 @@ func main() {
   store, web search, structured output with a JSON Schema repair loop,
   guardrails, facts & provenance — all of it built on stdlib only.
 
-### Surviving crashes and deploys (new in v1.4.0)
+### Surviving crashes and deploys (v1.4.0)
 
 A `Flow[S]` can checkpoint its state at every barrier and resume later,
 in the same or another process:
@@ -135,6 +135,21 @@ res, err := flow.Run(ctx, State{})          // errors.Is(err, crewai.ErrPaused)
 res, err = flow.Resume(ctx, res.RunID,
     crewai.FlowFeedback{Key: res.Paused[0].Key, Approved: true})
 ```
+
+### Seeing what a run did (new in v1.5.0)
+
+Checkpoints are only useful if you can read them. `crewai-flow` lists runs
+and checkpoints and diffs two of them, read-only:
+
+```bash
+go install github.com/rhgs/crewai-go/cmd/crewai-flow@latest
+crewai-flow states /var/lib/myapp/flows RUNID
+crewai-flow diff   /var/lib/myapp/flows RUNID 3 5 -redact
+```
+
+The diff shows state changes as JSON Pointer paths (numbers compared by
+value, like CrewAI Python's `compare_flow_states`), the steps that moved
+and the tokens spent. In Go it is `crewai.CompareFlowCheckpoints(from, to)`.
 
 ### Keeping the agents in check (v1.3.0)
 
@@ -205,6 +220,6 @@ file an issue, or open a PR. The CONTRIBUTING guide is bilingual
 (English + Brazilian Portuguese) and the PR checklist is short.
 
 Repo: https://github.com/rhgs/crewai-go
-v1.4.0 release: https://github.com/rhgs/crewai-go/releases/tag/v1.4.0
+v1.5.0 release: https://github.com/rhgs/crewai-go/releases/tag/v1.5.0
 
 Happy hacking.

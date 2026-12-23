@@ -2,16 +2,16 @@
 
 ## Thread
 
-> 1/ Just shipped crewai-go v1.4.0 — an idiomatic Go port of CrewAI.
+> 1/ Just shipped crewai-go v1.5.0 — an idiomatic Go port of CrewAI.
 >    Multi-agent LLM orchestration. **Zero external dependencies** —
 >    pure Go stdlib. Stable v1 API, single binary, ms cold start.
 >    https://github.com/rhgs/crewai-go
 
-> 2/ New in v1.4.0: **durable flows**.
->    `Flow[S]` checkpoints its state at every barrier; `Resume` picks up
->    after a crash or deploy, even in another process. Human approvals
->    pause the flow instead of blocking a goroutine — resume with the
->    decision hours later.
+> 2/ New in v1.5.0: **see what a flow did**.
+>    `crewai-flow diff DIR RUN 3 5` shows how the state changed between
+>    two checkpoints, which steps finished and the tokens spent.
+>    Read-only, `-json`, `-redact`. Built on v1.4.0's durable flows:
+>    `Resume` after a crash, approvals that pause.
 
 > 3/ What's already there:
 >    • Execution hooks: redact, filter tools, block; fail-closed (v1.3.0)
@@ -36,7 +36,7 @@
 
 ## Single-tweet alt
 
-> crewai-go v1.4.0 — idiomatic Go port of CrewAI, now with checkpointed flows you can resume after a crash or deploy, and approvals that pause instead of block. Multi-agent orchestration, native tool calling, MCP, flows, streaming. **Zero dependencies, stdlib only.** Stable v1 API, ~95% coverage.
+> crewai-go v1.5.0 — idiomatic Go port of CrewAI, with checkpointed flows you can resume after a crash or deploy, approvals that pause instead of block, and a CLI that diffs checkpoints. Multi-agent orchestration, native tool calling, MCP, flows, streaming. **Zero dependencies, stdlib only.** Stable v1 API, ~95% coverage.
 >
 > https://github.com/rhgs/crewai-go
 

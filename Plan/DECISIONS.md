@@ -333,16 +333,35 @@ Source: [`PLAN.persistence.md`](PLAN.persistence.md) §9. PRs #72 (plan), #73 (c
 | **D-P2** | State encoding | `encoding/json` of `S` (exported fields only; documented) | `encoding/gob`; a user codec interface (can be added later without breaking) | closed | PR #73 | |
 | **D-P3** | Stores in core | `FlowStore` interface + memory + file store | SQLite (needs a cgo or external driver — breaks P-DEPS) | closed | PRs #73, #74 | |
 | **D-P4** | Run identity | Run ID = the run's `KickoffID`, returned in `FlowResult.RunID` / `PausedError` | Caller-chosen id (can be added as an option later) | closed | PR #73 | |
-| **D-P5** | Resuming a paused step | Re-run the step from its start with feedback in ctx; steps must be idempotent up to the pause | Continuations (not possible in Go without keeping the goroutine alive) | closed | v1.4.0 (planned) | |
-| **D-P6** | Pause from inside a crew | A `*PausedError` from a hook/approver stops the Kickoff (tool not run), like a delegated block; distinct from `ErrBlocked` | Treat pause as a block (loses the "resume later" meaning) | closed | v1.4.0 (planned) | |
-| **D-P7** | Crew progress before a pause | Re-run the crew from scratch on resume; approvals are found by key | Task-level output cache inside the checkpoint (later, own plan) | closed | v1.4.0 (planned) | |
-| **D-P8** | Feedback shape | `FlowFeedback{Key, Approved, Reason, Text}` matched by pause key, several per resume | Free-form `map[string]any`; one feedback per run | closed | v1.4.0 (planned) | |
+| **D-P5** | Resuming a paused step | Re-run the step from its start with feedback in ctx; steps must be idempotent up to the pause | Continuations (not possible in Go without keeping the goroutine alive) | closed | PR #75 | |
+| **D-P6** | Pause from inside a crew | A `*PausedError` from a hook/approver stops the Kickoff (tool not run), like a delegated block; distinct from `ErrBlocked` | Treat pause as a block (loses the "resume later" meaning) | closed | PR #75 | |
+| **D-P7** | Crew progress before a pause | Re-run the crew from scratch on resume; approvals are found by key | Task-level output cache inside the checkpoint (later, own plan) | closed | PR #75 | |
+| **D-P8** | Feedback shape | `FlowFeedback{Key, Approved, Reason, Text}` matched by pause key, several per resume | Free-form `map[string]any`; one feedback per run | closed | PR #75 | |
 | **D-P9** | Graph changes between runs | Fingerprint (names, kinds, deps) must match, else `ErrFlowMismatch`; state migrations are the app's job | Best-effort resume of matching names (silent wrong results) | closed | PR #73 | |
 | **D-P10** | Concurrent resumes | Optimistic: `Save` requires `seq = last + 1`, else `ErrFlowConflict`; at-least-once step execution documented | Distributed lock in the interface (too much for a library) | closed | PRs #73, #74 | |
 | **D-P11** | Store failure | Fail the run (`ErrFlowStore`) | Log and continue (silently not durable) | closed | PR #73 | |
 | **D-P12** | History API | `Load(runID, seq)` + `History(runID, after, limit)`, read-only; file store `WithFlowKeep(n)` prune | Full query API (filters by status/time) — later | closed | PRs #73, #74 | |
 
 **Implementation note (PR #74):** the file store writes one JSON file per checkpoint published with a hard link instead of one JSONL file per run plus a lock file; the seq check (D-P10) then holds across processes with no lock to go stale.
+
+---
+
+## 7F. Flow state inspection (D-I1–D-I10) — closed 2026-12-22 · v1.5.0
+
+Source: [`PLAN.inspect.md`](PLAN.inspect.md) §9. PRs #77 (plan), #78 (comparison), #79 (read-only store and CLI), #80 (docs); released in v1.5.0.
+
+| ID | Question | Choice | Alternative rejected | Status | Shipped | Notes |
+|----|----------|--------|----------------------|--------|---------|-------|
+| **D-I1** | Comparison API | `CompareFlowState` (raw JSON) and `CompareFlowCheckpoints` (status, state, steps, usage) | Only one of the two | closed | PR #78 | |
+| **D-I2** | Granularity | Objects key by key; arrays and scalars as one value (Python parity) | Element-wise arrays (needs an LCS; noisy) | closed | PR #78 | |
+| **D-I3** | Path format | JSON Pointer (RFC 6901) | Dotted paths (ambiguous) | closed | PR #78 | |
+| **D-I4** | Number equality | Exact decimal value (`1` = `1.0`) | Raw text; float64 | closed | PR #78 | Canonical form, no `math/big` |
+| **D-I5** | CLI | `cmd/crewai-flow` in the same module | API only; separate module | closed | PR #79 | |
+| **D-I6** | Read-only access | `WithFlowReadOnly()` option | Separate read-only type | closed | PR #79 | |
+| **D-I7** | Listing runs | `(*FileFlowStore).Runs` only | Add to `FlowStore` (breaks custom stores) | closed | PR #79 | |
+| **D-I8** | Secrets in output | Print as stored; optional `-redact` | Always redact | closed | PR #79 | `RedactFlowCheckpoint` exported |
+| **D-I9** | Terminal safety | Escape C0/C1/bidi in output | Trust the data | closed | PR #79 | |
+| **D-I10** | Version | v1.5.0, additive | Patch release | closed | v1.5.0 | |
 
 ---
 
@@ -404,6 +423,7 @@ When closing an open item: move it into the right section table, set **Status=cl
 | 2026-09-20 | **P-A5** shipped as **D-A7**: `DAG` aliases Sequential; `WithAsyncAll`; JSON `"dag"` maps to Sequential. |
 | 2026-12-11 | Backfill: **D-U1–D-U10** (token usage, closed 2026-12-04, shipped v1.2.0) and **D-H1–D-H12** (execution hooks, closed 2026-12-04, shipped v1.3.0, review fixes PR #70). |
 | 2026-12-12 | **D-P1–D-P12** (Flow persistence) confirmed; D-P1–D-P4 and D-P9–D-P12 shipped in PRs #73/#74, D-P5–D-P8 with the pause PR. |
+| 2026-12-23 | **D-I1–D-I10** (Flow state inspection, confirmed 2026-12-22) shipped in PRs #78/#79, released in v1.5.0. D-P5–D-P8 marked shipped in PR #75. |
 
 ---
 

@@ -303,16 +303,35 @@ Fonte: [`PLAN.persistence.pt-BR.md`](PLAN.persistence.pt-BR.md) §9. PRs #72 (pl
 | **D-P2** | Codificação do estado | `encoding/json` de `S` (só campos exportados; documentado) | `encoding/gob`; uma interface de codec do usuário (pode entrar depois sem quebrar) | fechada | PR #73 | |
 | **D-P3** | Stores no núcleo | Interface `FlowStore` + store em memória + store em arquivo | SQLite (exige driver cgo ou externo — quebra o P-DEPS) | fechada | PRs #73, #74 | |
 | **D-P4** | Identidade da execução | Run ID = o `KickoffID` da execução, devolvido em `FlowResult.RunID` / `PausedError` | Id escolhido pelo caller (pode virar opção depois) | fechada | PR #73 | |
-| **D-P5** | Retomar um passo pausado | Rodar o passo de novo desde o início com o feedback no ctx; os passos precisam ser idempotentes até a pausa | Continuations (impossível em Go sem manter a goroutine viva) | fechada | v1.4.0 (planejado) | |
-| **D-P6** | Pausa de dentro de uma crew | Um `*PausedError` de um hook/aprovador para o Kickoff (a tool não roda), como um bloqueio delegado; distinto de `ErrBlocked` | Tratar pausa como bloqueio (perde o sentido de "retomar depois") | fechada | v1.4.0 (planejado) | |
-| **D-P7** | Progresso da crew antes da pausa | Rodar a crew de novo do zero ao retomar; as aprovações são achadas pela chave | Cache da saída por task dentro do checkpoint (depois, plano próprio) | fechada | v1.4.0 (planejado) | |
-| **D-P8** | Formato do feedback | `FlowFeedback{Key, Approved, Reason, Text}` casado pela chave da pausa, vários por retomada | `map[string]any` livre; um feedback por execução | fechada | v1.4.0 (planejado) | |
+| **D-P5** | Retomar um passo pausado | Rodar o passo de novo desde o início com o feedback no ctx; os passos precisam ser idempotentes até a pausa | Continuations (impossível em Go sem manter a goroutine viva) | fechada | PR #75 | |
+| **D-P6** | Pausa de dentro de uma crew | Um `*PausedError` de um hook/aprovador para o Kickoff (a tool não roda), como um bloqueio delegado; distinto de `ErrBlocked` | Tratar pausa como bloqueio (perde o sentido de "retomar depois") | fechada | PR #75 | |
+| **D-P7** | Progresso da crew antes da pausa | Rodar a crew de novo do zero ao retomar; as aprovações são achadas pela chave | Cache da saída por task dentro do checkpoint (depois, plano próprio) | fechada | PR #75 | |
+| **D-P8** | Formato do feedback | `FlowFeedback{Key, Approved, Reason, Text}` casado pela chave da pausa, vários por retomada | `map[string]any` livre; um feedback por execução | fechada | PR #75 | |
 | **D-P9** | Mudança no grafo entre execuções | O fingerprint (nomes, tipos, deps) precisa bater, senão `ErrFlowMismatch`; migração de estado é responsabilidade do app | Retomada "best effort" pelos nomes que batem (resultados errados em silêncio) | fechada | PR #73 | |
 | **D-P10** | Retomadas concorrentes | Otimista: `Save` exige `seq = último + 1`, senão `ErrFlowConflict`; execução de passo pelo menos uma vez, documentada | Lock distribuído na interface (demais para uma biblioteca) | fechada | PRs #73, #74 | |
 | **D-P11** | Falha do store | Faz a execução falhar (`ErrFlowStore`) | Registrar e continuar (deixa de ser durável em silêncio) | fechada | PR #73 | |
 | **D-P12** | API de histórico | `Load(runID, seq)` + `History(runID, after, limit)`, só leitura; prune `WithFlowKeep(n)` no store em arquivo | API de consulta completa (filtros por status/tempo) — depois | fechada | PRs #73, #74 | |
 
 **Nota de implementação (PR #74):** o store em arquivo grava um arquivo JSON por checkpoint publicado com hard link, em vez de um JSONL por execução mais um arquivo de lock; assim a checagem de seq (D-P10) vale entre processos sem lock que possa ficar órfão.
+
+---
+
+## 7F. Inspeção de estado de Flow (D-I1–D-I10) — fechadas 2026-12-22 · v1.5.0
+
+Fonte: [`PLAN.inspect.pt-BR.md`](PLAN.inspect.pt-BR.md) §9. PRs #77 (plano), #78 (comparação), #79 (store só leitura e CLI), #80 (docs); lançadas na v1.5.0.
+
+| ID | Pergunta | Escolha | Alternativa rejeitada | Status | Entregue | Notas |
+|----|----------|---------|-----------------------|--------|----------|-------|
+| **D-I1** | API de comparação | `CompareFlowState` (JSON cru) e `CompareFlowCheckpoints` (status, estado, passos, uso) | Só uma das duas | fechada | PR #78 | |
+| **D-I2** | Granularidade | Objetos chave a chave; arrays e escalares como um valor (paridade com o Python) | Arrays elemento a elemento (precisa de LCS; ruidoso) | fechada | PR #78 | |
+| **D-I3** | Formato do path | JSON Pointer (RFC 6901) | Paths pontilhados (ambíguos) | fechada | PR #78 | |
+| **D-I4** | Igualdade de números | Valor decimal exato (`1` = `1.0`) | Texto cru; float64 | fechada | PR #78 | Forma canônica, sem `math/big` |
+| **D-I5** | CLI | `cmd/crewai-flow` no mesmo módulo | Só API; módulo separado | fechada | PR #79 | |
+| **D-I6** | Acesso só leitura | Opção `WithFlowReadOnly()` | Tipo só leitura separado | fechada | PR #79 | |
+| **D-I7** | Listar execuções | Só `(*FileFlowStore).Runs` | Incluir no `FlowStore` (quebra stores próprios) | fechada | PR #79 | |
+| **D-I8** | Segredos na saída | Imprimir como salvo; `-redact` opcional | Sempre mascarar | fechada | PR #79 | `RedactFlowCheckpoint` exportado |
+| **D-I9** | Segurança do terminal | Escapar C0/C1/bidi na saída | Confiar nos dados | fechada | PR #79 | |
+| **D-I10** | Versão | v1.5.0, aditiva | Release de patch | fechada | v1.5.0 | |
 
 ---
 
@@ -370,6 +389,7 @@ Nada em D1–D7 / D-M\* / D-A\* / G\* / D-S\* / D-C\* / D-J\* / **D-F1–D-F12**
 | 2026-09-20 | **P-A5** entregue como **D-A7**: `DAG` alias de Sequential; `WithAsyncAll`; JSON `"dag"` mapeia para Sequential. |
 | 2026-12-11 | Registro retroativo: **D-U1–D-U10** (uso de tokens, fechadas 2026-12-04, entregues na v1.2.0) e **D-H1–D-H12** (hooks de execução, fechadas 2026-12-04, entregues na v1.3.0, correções da revisão no PR #70). |
 | 2026-12-12 | **D-P1–D-P12** (persistência de Flow) confirmadas; D-P1–D-P4 e D-P9–D-P12 entregues nos PRs #73/#74, D-P5–D-P8 com o PR da pausa. |
+| 2026-12-23 | **D-I1–D-I10** (inspeção de estado de Flow, confirmadas em 2026-12-22) entregues nos PRs #78/#79, lançadas na v1.5.0. D-P5–D-P8 marcadas como entregues no PR #75. |
 
 ## 11. Relacionados
 

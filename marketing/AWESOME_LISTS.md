@@ -9,7 +9,7 @@
 - **Repo:** https://github.com/rhgs/crewai-go
 - **Category:** Artificial Intelligence
 - **Why it fits:** Multi-agent orchestration framework, stdlib only, stable v1
-  API (v1.4.0), actively maintained (CI green on Go 1.26 and 1.27, ~95% test
+  API (v1.5.0), actively maintained (CI green on Go 1.26 and 1.27, ~95% test
   coverage, gated at 90% in CI, `-race` clean).
 - **Differentiator vs. existing entries:** a multi-agent framework with
   **zero external dependencies** (`go.mod` has no `require` lines), where

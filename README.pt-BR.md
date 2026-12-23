@@ -672,6 +672,11 @@ para chamadas de tool com `RequireApproval` dentro de uma crew
 offline: `examples/flows_research`, `examples/flow_resume`,
 `examples/flow_approval`.
 
+Para ver o que uma execução fez, o `crewai-flow` lista execuções e
+checkpoints, mostra um e compara dois, só leitura (`go install
+github.com/rhgs/crewai-go/cmd/crewai-flow@latest`); em Go,
+`crewai.CompareFlowCheckpoints` ([inspecionando execuções](docs/pt-BR/flows.md#inspecionando-execuções)).
+
 ## Progresso e warnings
 
 **Progresso.** Exponha eventos de execucao em tempo real para um frontend
@@ -806,7 +811,18 @@ go run ./examples/xai_oauth
 | Plano / Roadmap | [PT](Plan/PLAN.pt-BR.md) | [EN](Plan/PLAN.md) |
 | Política de segurança | [PT](SECURITY.pt-BR.md) | [EN](SECURITY.md) |
 
-### Novidades da v1.4.0
+### Novidades da v1.5.0
+
+Release aditiva sobre o contrato v1. Exige Go 1.26+ (sem mudança desde a v1.1.0).
+
+| Recurso | Descrição | Docs (PT) | Docs (EN) |
+|---------|-----------|-----------|-----------|
+| **Comparação de checkpoints** | `CompareFlowCheckpoints(from, to)` mostra o que mudou entre dois checkpoints de uma execução: status, estado (paths JSON Pointer, números pelo valor), status dos passos, uso gasto. `CompareFlowState` compara dois estados JSON. | [docs/pt-BR/flows.md](docs/pt-BR/flows.md#comparando-checkpoints) | [docs/flows.md](docs/flows.md#comparing-checkpoints) |
+| **CLI `crewai-flow`** | `runs`, `states`, `state`, `diff` sobre um `FileFlowStore`, só leitura; `-json`, `-redact`; escapa caracteres de controle e bidi. | [docs/pt-BR/flows.md](docs/pt-BR/flows.md#inspecionando-execuções) | [docs/flows.md](docs/flows.md#inspecting-runs) |
+| **Stores só leitura** | `WithFlowReadOnly()`, `(*FileFlowStore).Runs` (IDs paginados), `RedactFlowCheckpoint`. | [docs/pt-BR/flows.md](docs/pt-BR/flows.md#inspecionando-execuções) | [docs/flows.md](docs/flows.md#inspecting-runs) |
+| **Exemplo** | O `examples/flow_approval` agora imprime a diferença entre a pausa e o fim da execução. | [examples/](examples/pt-BR/) | [examples/](examples/) |
+
+#### Antes, na v1.4.0
 
 Release aditiva sobre o contrato v1. Exige Go 1.26+ (sem mudança desde a v1.1.0).
 

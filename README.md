@@ -674,6 +674,11 @@ a crew ([pause and approval](docs/flows.md#pause-and-approval)). Offline
 demos: `examples/flows_research`, `examples/flow_resume`,
 `examples/flow_approval`.
 
+To see what a run did, `crewai-flow` lists runs and checkpoints, prints one
+and diffs two, read-only (`go install
+github.com/rhgs/crewai-go/cmd/crewai-flow@latest`); in Go,
+`crewai.CompareFlowCheckpoints` ([inspecting runs](docs/flows.md#inspecting-runs)).
+
 ## Progress & warnings
 
 **Progress.** Surface real-time execution events to a frontend via
@@ -806,7 +811,18 @@ go run ./examples/xai_oauth
 | Plan / Roadmap | [EN](Plan/PLAN.md) | [PT](Plan/PLAN.pt-BR.md) |
 | Security policy | [EN](SECURITY.md) | [PT](SECURITY.pt-BR.md) |
 
-### What's new in v1.4.0
+### What's new in v1.5.0
+
+Additive release on the v1 contract. Requires Go 1.26+ (unchanged since v1.1.0).
+
+| Feature | Description | Docs (EN) | Docs (PT) |
+|---------|-------------|-----------|-----------|
+| **Comparing checkpoints** | `CompareFlowCheckpoints(from, to)` reports what changed between two checkpoints of a run: status, state (JSON Pointer paths, numbers by value), step statuses, usage spent. `CompareFlowState` compares two JSON states. | [docs/flows.md](docs/flows.md#comparing-checkpoints) | [docs/pt-BR/flows.md](docs/pt-BR/flows.md#comparando-checkpoints) |
+| **`crewai-flow` CLI** | `runs`, `states`, `state`, `diff` over a `FileFlowStore`, read-only; `-json`, `-redact`; escapes control and bidi characters. | [docs/flows.md](docs/flows.md#inspecting-runs) | [docs/pt-BR/flows.md](docs/pt-BR/flows.md#inspecionando-execuções) |
+| **Read-only stores** | `WithFlowReadOnly()`, `(*FileFlowStore).Runs` (paged run IDs), `RedactFlowCheckpoint`. | [docs/flows.md](docs/flows.md#inspecting-runs) | [docs/pt-BR/flows.md](docs/pt-BR/flows.md#inspecionando-execuções) |
+| **Example** | `examples/flow_approval` now prints the diff between the pause and the end of the run. | [examples/](examples/) | [examples/](examples/) |
+
+#### Previously in v1.4.0
 
 Additive release on the v1 contract. Requires Go 1.26+ (unchanged since v1.1.0).
 

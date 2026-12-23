@@ -311,6 +311,12 @@
 // (FlowFeedbackFor). PausingApproval is an ApproveFunc for RequireApproval
 // that pauses a crew's tool call this way.
 //
+// CompareFlowCheckpoints reports what changed between two checkpoints of a
+// run (state as JSON Pointer paths, step statuses, usage); CompareFlowState
+// compares two JSON states. WithFlowReadOnly opens a FileFlowStore without
+// writing to it, and the crewai-flow command (cmd/crewai-flow) lists,
+// prints and diffs checkpoints from the shell.
+//
 // # Declarative crews
 //
 // LoadCrew / LoadCrewFile parse a JSON-subset document (no YAML parser;
