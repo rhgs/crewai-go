@@ -81,7 +81,7 @@ func NewWithOAuth(model string, ts openai.TokenSource, opts ...Option) *Client {
 }
 
 func build(model string, cfg *config) *Client {
-	oopts := []openai.Option{openai.WithBaseURL(cfg.baseURL)}
+	oopts := []openai.Option{openai.WithProviderName("xai"), openai.WithBaseURL(cfg.baseURL)}
 	if cfg.tokenSource != nil {
 		oopts = append(oopts, openai.WithTokenSource(cfg.tokenSource))
 	} else {

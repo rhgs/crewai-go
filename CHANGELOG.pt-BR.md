@@ -7,6 +7,19 @@ segue o [Versionamento Semantico](https://semver.org/lang/pt-BR/).
 
 ## [Unreleased]
 
+### Adicionado
+
+- **Erros tipados dos provedores** (`Plan/PLAN.fallback.pt-BR.md`, D-L12):
+  `*crewai.ProviderError` com `Provider`, `Model`, `StatusCode`, `Code`,
+  `Message`, `RetryAfter` (`Retry-After` lido, limitado a 24 h) e `Err`. Os
+  clientes OpenAI, Anthropic, Ollama, xAI e OrcaRouter o devolvem em falhas
+  ao enviar o pedido ou ler/decodificar a resposta, status HTTP de erro e
+  corpos de erro da API (também dentro de streams, com `StatusCode` 0).
+  Encontre com `errors.As`. O texto do erro não muda, e o `errors.Is`
+  continua vendo `context.Canceled` / `DeadlineExceeded`.
+  `openai.WithProviderName` define o `Provider` para endpoints compatíveis
+  com OpenAI (xAI e OrcaRouter usam).
+
 ## [v1.5.0] — 2026-12-23
 
 Release aditiva sobre o contrato v1. Exige Go 1.26+ (sem mudança).

@@ -133,6 +133,7 @@ func build(model string, cfg *config) *Client {
 	}
 
 	oopts := []openai.Option{
+		openai.WithProviderName("orcarouter"),
 		openai.WithBaseURL(cfg.baseURL),
 		openai.WithAPIKey(cfg.apiKey),
 	}

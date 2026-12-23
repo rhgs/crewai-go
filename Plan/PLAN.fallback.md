@@ -2,7 +2,7 @@
 
 > **Languages:** **English** (current) · [Português](PLAN.fallback.pt-BR.md)
 
-> **Status:** **In progress** — target **v1.6.0**. Plan #81 (merged); PR 1 typed provider errors next.
+> **Status:** **In progress** — target **v1.6.0**. Plan #81 (merged); PR 1 typed provider errors open.
 > **Decisions:** D-L1–D-L14 **confirmed** (2026-12-23, §9).
 > **Related:** `llm.go` (`LLM`), `toolcall.go` (`ToolCallingLLM`), `stream.go` (`StreamingLLM`), `websearch.go` (`WebSearcher`), `invoke.go` (`hookedModelCall`, `withModelCallEvents`), `usage.go` (`ReportUsage`), `llm/*` providers, `redact.go`.
 > **Upstream reference:** CrewAI Python has no documented fallback setting on `LLM` or `Crew` (checked 2026-12-23). Users write a wrapper that catches the provider exception and calls a second `LLM`, or use a LiteLLM `Router` with `fallbacks` (DataRobot ships a CrewAI helper built on it). This plan makes the wrapper part of the library.
@@ -240,6 +240,15 @@ Coverage ≥ 90%.
 | **D-L12** | Typed errors | `*ProviderError` in all providers, `Error()` text unchanged | Classify by parsing error strings (fragile) |
 | **D-L13** | Declarative crews | Not in this release; build the wrapper in Go and pass it in the `Build` maps | `"llm": ["primary", "backup"]` in the config now |
 | **D-L14** | Version | v1.6.0, additive | Patch release (new API ⇒ minor) |
+
+### 9.1 Implementation notes (PR 1)
+
+- The constructors live in `internal/providererr` (`Wrap`, `API`, `RetryAfter`), so the root package does not import `net/http` and gains no helper API.
+- `ProviderError.Err` is the client's error with its old text; `Error()` returns it, so messages are byte-for-byte the same.
+- Errors inside a stream that started with 200 OK (error events, bad chunks, read failures) have `StatusCode` 0, so a policy cannot mistake them for a successful status.
+- xAI and OrcaRouter report their own names through a new `openai.WithProviderName` option instead of rewriting errors (stream errors included).
+- Not ProviderErrors: missing credentials, request encoding, an empty `choices` list. The fallback policy treats untyped errors as worth a fallback (D-L4).
+- OrcaRouter already offers gateway-side fallback (`orcarouter.WithFallbackModels`); `NewFallbackLLM` also covers provider-level failures of the gateway itself.
 
 ## 10. Documentation plan
 

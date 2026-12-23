@@ -15,6 +15,7 @@ import (
 	"time"
 
 	"github.com/rhgs/crewai-go"
+	"github.com/rhgs/crewai-go/internal/providererr"
 )
 
 const defaultBaseURL = "https://api.openai.com/v1"
@@ -38,6 +39,8 @@ type Client struct {
 	extraBody   map[string]any
 	// noStreamUsage disables stream_options.include_usage (D-U7).
 	noStreamUsage bool
+	// provider is crewai.ProviderError.Provider for this client's errors.
+	provider string
 }
 
 // Option configures the Client.
@@ -46,6 +49,17 @@ type Option func(*Client)
 // WithBaseURL sets an alternative base URL (e.g. "http://localhost:11434/v1"
 // for Ollama). Do not include a trailing slash.
 func WithBaseURL(url string) Option { return func(c *Client) { c.baseURL = url } }
+
+// WithProviderName sets the Provider field of the *crewai.ProviderError
+// values this client returns (default "openai"), for OpenAI-compatible
+// endpoints such as Groq, Azure or a gateway. The error text is unchanged.
+func WithProviderName(name string) Option {
+	return func(c *Client) {
+		if name != "" {
+			c.provider = name
+		}
+	}
+}
 
 // WithStreamUsage controls whether CallStream asks for token usage with
 // stream_options: {"include_usage": true} (default true, D-U7). Turn it off
@@ -120,6 +134,7 @@ func New(model string, opts ...Option) *Client {
 		baseURL:     defaultBaseURL,
 		temperature: 0.7,
 		httpClient:  &http.Client{Timeout: 120 * time.Second},
+		provider:    "openai",
 	}
 	for _, o := range opts {
 		o(c)
@@ -244,27 +259,27 @@ func (c *Client) Call(ctx context.Context, messages []crewai.Message) (string, e
 
 	resp, err := c.httpClient.Do(req)
 	if err != nil {
-		return "", fmt.Errorf("openai: sending request: %w", err)
+		return "", providererr.Wrap(c.provider, c.model, nil, fmt.Errorf("openai: sending request: %w", err))
 	}
 	defer resp.Body.Close()
 
 	data, err := io.ReadAll(io.LimitReader(resp.Body, crewai.MaxProviderResponseBytes))
 	if err != nil {
-		return "", fmt.Errorf("openai: reading response: %w", err)
+		return "", providererr.Wrap(c.provider, c.model, resp, fmt.Errorf("openai: reading response: %w", err))
 	}
 
 	var parsed chatResponse
 	if err := json.Unmarshal(data, &parsed); err != nil {
-		return "", fmt.Errorf("openai: decoding response (status %d): %w", resp.StatusCode, err)
+		return "", providererr.Wrap(c.provider, c.model, resp, fmt.Errorf("openai: decoding response (status %d): %w", resp.StatusCode, err))
 	}
 	crewai.ReportUsage(ctx, parsed.Usage.toUsage())
 	if parsed.Error != nil {
-		return "", fmt.Errorf("openai: API error: %s", parsed.Error.Message)
+		return "", providererr.API(c.provider, c.model, resp, parsed.Error.Type, parsed.Error.Message, fmt.Errorf("openai: API error: %s", parsed.Error.Message))
 	}
 	if resp.StatusCode != http.StatusOK {
 		// Do not echo the body: providers may include request headers or
 		// partial credentials in error payloads.
-		return "", fmt.Errorf("openai: unexpected status %d", resp.StatusCode)
+		return "", providererr.Wrap(c.provider, c.model, resp, fmt.Errorf("openai: unexpected status %d", resp.StatusCode))
 	}
 	if len(parsed.Choices) == 0 {
 		return "", fmt.Errorf("openai: response with no choices")
@@ -367,26 +382,26 @@ func (c *Client) CallWithTools(ctx context.Context, messages []crewai.Message, t
 
 	resp, err := c.httpClient.Do(req)
 	if err != nil {
-		return nil, fmt.Errorf("openai: sending request: %w", err)
+		return nil, providererr.Wrap(c.provider, c.model, nil, fmt.Errorf("openai: sending request: %w", err))
 	}
 	defer resp.Body.Close()
 
 	body := io.LimitReader(resp.Body, crewai.MaxProviderResponseBytes)
 	data, err := io.ReadAll(body)
 	if err != nil {
-		return nil, fmt.Errorf("openai: reading response: %w", err)
+		return nil, providererr.Wrap(c.provider, c.model, resp, fmt.Errorf("openai: reading response: %w", err))
 	}
 
 	var parsed openAIChatResponseWithTools
 	if err := json.Unmarshal(data, &parsed); err != nil {
-		return nil, fmt.Errorf("openai: decoding response (status %d): %w", resp.StatusCode, err)
+		return nil, providererr.Wrap(c.provider, c.model, resp, fmt.Errorf("openai: decoding response (status %d): %w", resp.StatusCode, err))
 	}
 	crewai.ReportUsage(ctx, parsed.Usage.toUsage())
 	if parsed.Error != nil {
-		return nil, fmt.Errorf("openai: API error: %s", parsed.Error.Message)
+		return nil, providererr.API(c.provider, c.model, resp, parsed.Error.Type, parsed.Error.Message, fmt.Errorf("openai: API error: %s", parsed.Error.Message))
 	}
 	if resp.StatusCode != http.StatusOK {
-		return nil, fmt.Errorf("openai: unexpected status %d", resp.StatusCode)
+		return nil, providererr.Wrap(c.provider, c.model, resp, fmt.Errorf("openai: unexpected status %d", resp.StatusCode))
 	}
 	if len(parsed.Choices) == 0 {
 		return &crewai.ToolCallResponse{}, nil
@@ -536,26 +551,26 @@ func (c *Client) WebSearch(ctx context.Context, query string, max int) ([]crewai
 
 	resp, err := c.httpClient.Do(req)
 	if err != nil {
-		return nil, fmt.Errorf("openai: sending web search request: %w", err)
+		return nil, providererr.Wrap(c.provider, c.model, nil, fmt.Errorf("openai: sending web search request: %w", err))
 	}
 	defer resp.Body.Close()
 
 	body := io.LimitReader(resp.Body, crewai.MaxProviderResponseBytes)
 	data, err := io.ReadAll(body)
 	if err != nil {
-		return nil, fmt.Errorf("openai: reading web search response: %w", err)
+		return nil, providererr.Wrap(c.provider, c.model, resp, fmt.Errorf("openai: reading web search response: %w", err))
 	}
 
 	var parsed webSearchChatResponse
 	if err := json.Unmarshal(data, &parsed); err != nil {
-		return nil, fmt.Errorf("openai: decoding web search response: %w", err)
+		return nil, providererr.Wrap(c.provider, c.model, resp, fmt.Errorf("openai: decoding web search response: %w", err))
 	}
 	crewai.ReportUsage(ctx, parsed.Usage.toUsage())
 	if parsed.Error != nil {
-		return nil, fmt.Errorf("openai: API error: %s", parsed.Error.Message)
+		return nil, providererr.API(c.provider, c.model, resp, parsed.Error.Type, parsed.Error.Message, fmt.Errorf("openai: API error: %s", parsed.Error.Message))
 	}
 	if resp.StatusCode != http.StatusOK {
-		return nil, fmt.Errorf("openai: web search HTTP %d", resp.StatusCode)
+		return nil, providererr.Wrap(c.provider, c.model, resp, fmt.Errorf("openai: web search HTTP %d", resp.StatusCode))
 	}
 
 	if len(parsed.Choices) == 0 {

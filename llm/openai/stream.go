@@ -11,6 +11,7 @@ import (
 	"strings"
 
 	"github.com/rhgs/crewai-go"
+	"github.com/rhgs/crewai-go/internal/providererr"
 )
 
 // streamChatRequest extends chatRequest with stream:true.
@@ -112,7 +113,7 @@ func (c *Client) runStream(ctx context.Context, messages []crewai.Message, ch ch
 
 	resp, err := c.httpClient.Do(req)
 	if err != nil {
-		sendErr(fmt.Errorf("openai: sending request: %w", err))
+		sendErr(providererr.Wrap(c.provider, c.model, nil, fmt.Errorf("openai: sending request: %w", err)))
 		return
 	}
 	defer resp.Body.Close()
@@ -120,7 +121,7 @@ func (c *Client) runStream(ctx context.Context, messages []crewai.Message, ch ch
 	if resp.StatusCode != http.StatusOK {
 		// Drain a small prefix for status only; do not echo body.
 		_, _ = io.Copy(io.Discard, io.LimitReader(resp.Body, 4096))
-		sendErr(fmt.Errorf("openai: unexpected status %d", resp.StatusCode))
+		sendErr(providererr.Wrap(c.provider, c.model, resp, fmt.Errorf("openai: unexpected status %d", resp.StatusCode)))
 		return
 	}
 
@@ -153,11 +154,11 @@ func (c *Client) runStream(ctx context.Context, messages []crewai.Message, ch ch
 		}
 		var parsed streamDelta
 		if err := json.Unmarshal([]byte(data), &parsed); err != nil {
-			sendErr(fmt.Errorf("openai: decoding stream chunk: %w", err))
+			sendErr(providererr.Wrap(c.provider, c.model, nil, fmt.Errorf("openai: decoding stream chunk: %w", err)))
 			return
 		}
 		if parsed.Error != nil {
-			sendErr(fmt.Errorf("openai: API error: %s", parsed.Error.Message))
+			sendErr(providererr.API(c.provider, c.model, nil, parsed.Error.Type, parsed.Error.Message, fmt.Errorf("openai: API error: %s", parsed.Error.Message)))
 			return
 		}
 		if parsed.Usage != nil {
@@ -185,7 +186,7 @@ func (c *Client) runStream(ctx context.Context, messages []crewai.Message, ch ch
 		if ctx.Err() != nil {
 			return
 		}
-		sendErr(fmt.Errorf("openai: reading stream: %w", err))
+		sendErr(providererr.Wrap(c.provider, c.model, nil, fmt.Errorf("openai: reading stream: %w", err)))
 		return
 	}
 	if err := limited.Err(); err != nil {

@@ -2,7 +2,7 @@
 
 > **Languages:** [English](PLAN.fallback.md) · **Português** (atual)
 
-> **Status:** **Em andamento** — alvo **v1.6.0**. Plano #81 (mergeado); próximo: PR 1 erros tipados dos provedores.
+> **Status:** **Em andamento** — alvo **v1.6.0**. Plano #81 (mergeado); PR 1 erros tipados dos provedores aberto.
 > **Decisões:** D-L1–D-L14 **confirmadas** (2026-12-23, §9).
 > **Relacionados:** `llm.go` (`LLM`), `toolcall.go` (`ToolCallingLLM`), `stream.go` (`StreamingLLM`), `websearch.go` (`WebSearcher`), `invoke.go` (`hookedModelCall`, `withModelCallEvents`), `usage.go` (`ReportUsage`), provedores em `llm/*`, `redact.go`.
 > **Referência upstream:** o CrewAI Python não tem configuração documentada de fallback no `LLM` nem na `Crew` (conferido em 2026-12-23). Quem precisa escreve um wrapper que captura a exceção do provedor e chama um segundo `LLM`, ou usa um `Router` do LiteLLM com `fallbacks` (a DataRobot oferece um helper para CrewAI baseado nele). Este plano traz o wrapper para dentro da biblioteca.
@@ -249,6 +249,15 @@ de conexão, e `err.Error()` sem mudança. Cobertura ≥ 90%.
 | **D-L12** | Erros tipados | `*ProviderError` em todos os provedores, texto do `Error()` sem mudança | Classificar lendo a string do erro (frágil) |
 | **D-L13** | Crews declarativas | Fora desta release; monte o wrapper em Go e passe nos mapas do `Build` | `"llm": ["primary", "backup"]` no arquivo de config agora |
 | **D-L14** | Versão | v1.6.0, aditiva | Release de patch (API nova ⇒ minor) |
+
+### 9.1 Notas de implementação (PR 1)
+
+- Os construtores ficam em `internal/providererr` (`Wrap`, `API`, `RetryAfter`), então o pacote raiz não importa `net/http` nem ganha API auxiliar.
+- O `ProviderError.Err` é o erro do cliente com o texto antigo; o `Error()` o devolve, então as mensagens ficam idênticas byte a byte.
+- Erros dentro de um stream que começou com 200 OK (eventos de erro, chunks inválidos, falhas de leitura) têm `StatusCode` 0, para uma política não confundi-los com um status de sucesso.
+- xAI e OrcaRouter informam o próprio nome por uma opção nova, `openai.WithProviderName`, em vez de reescrever os erros (inclusive os de stream).
+- Não são ProviderError: credenciais ausentes, codificação do pedido, uma lista `choices` vazia. A política de fallback trata erros sem tipo como dignos de fallback (D-L4).
+- O OrcaRouter já oferece fallback no gateway (`orcarouter.WithFallbackModels`); o `NewFallbackLLM` cobre também falhas do próprio gateway como provedor.
 
 ## 10. Plano de documentação
 

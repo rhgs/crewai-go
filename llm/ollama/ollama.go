@@ -15,6 +15,7 @@ import (
 	"time"
 
 	"github.com/rhgs/crewai-go"
+	"github.com/rhgs/crewai-go/internal/providererr"
 )
 
 const (
@@ -141,26 +142,26 @@ func (c *Client) Call(ctx context.Context, messages []crewai.Message) (string, e
 
 	resp, err := c.httpClient.Do(req)
 	if err != nil {
-		return "", fmt.Errorf("ollama: sending request: %w", err)
+		return "", providererr.Wrap("ollama", c.model, nil, fmt.Errorf("ollama: sending request: %w", err))
 	}
 	defer resp.Body.Close()
 
 	data, err := io.ReadAll(io.LimitReader(resp.Body, crewai.MaxProviderResponseBytes))
 	if err != nil {
-		return "", fmt.Errorf("ollama: reading response: %w", err)
+		return "", providererr.Wrap("ollama", c.model, resp, fmt.Errorf("ollama: reading response: %w", err))
 	}
 
 	var parsed chatResponse
 	if err := json.Unmarshal(data, &parsed); err != nil {
-		return "", fmt.Errorf("ollama: decoding response (status %d): %w", resp.StatusCode, err)
+		return "", providererr.Wrap("ollama", c.model, resp, fmt.Errorf("ollama: decoding response (status %d): %w", resp.StatusCode, err))
 	}
 	crewai.ReportUsage(ctx, parsed.toUsage())
 	if parsed.Error != "" {
-		return "", fmt.Errorf("ollama: API error: %s", parsed.Error)
+		return "", providererr.API("ollama", c.model, resp, "", parsed.Error, fmt.Errorf("ollama: API error: %s", parsed.Error))
 	}
 	if resp.StatusCode != http.StatusOK {
 		// Do not echo the body: error payloads may contain request metadata.
-		return "", fmt.Errorf("ollama: unexpected status %d", resp.StatusCode)
+		return "", providererr.Wrap("ollama", c.model, resp, fmt.Errorf("ollama: unexpected status %d", resp.StatusCode))
 	}
 	return parsed.Message.Content, nil
 }
@@ -228,26 +229,26 @@ func (c *Client) CallWithTools(ctx context.Context, messages []crewai.Message, t
 
 	resp, err := c.httpClient.Do(req)
 	if err != nil {
-		return nil, fmt.Errorf("ollama: sending request: %w", err)
+		return nil, providererr.Wrap("ollama", c.model, nil, fmt.Errorf("ollama: sending request: %w", err))
 	}
 	defer resp.Body.Close()
 
 	body := io.LimitReader(resp.Body, crewai.MaxProviderResponseBytes)
 	data, err := io.ReadAll(body)
 	if err != nil {
-		return nil, fmt.Errorf("ollama: reading response: %w", err)
+		return nil, providererr.Wrap("ollama", c.model, resp, fmt.Errorf("ollama: reading response: %w", err))
 	}
 
 	var parsed chatResponseFull
 	if err := json.Unmarshal(data, &parsed); err != nil {
-		return nil, fmt.Errorf("ollama: decoding response (status %d): %w", resp.StatusCode, err)
+		return nil, providererr.Wrap("ollama", c.model, resp, fmt.Errorf("ollama: decoding response (status %d): %w", resp.StatusCode, err))
 	}
 	crewai.ReportUsage(ctx, parsed.toUsage())
 	if parsed.Error != "" {
-		return nil, fmt.Errorf("ollama: API error: %s", parsed.Error)
+		return nil, providererr.API("ollama", c.model, resp, "", parsed.Error, fmt.Errorf("ollama: API error: %s", parsed.Error))
 	}
 	if resp.StatusCode != http.StatusOK {
-		return nil, fmt.Errorf("ollama: unexpected status %d", resp.StatusCode)
+		return nil, providererr.Wrap("ollama", c.model, resp, fmt.Errorf("ollama: unexpected status %d", resp.StatusCode))
 	}
 
 	return &crewai.ToolCallResponse{
@@ -306,23 +307,23 @@ func (c *Client) WebSearch(ctx context.Context, query string, max int) ([]crewai
 
 	resp, err := c.httpClient.Do(req)
 	if err != nil {
-		return nil, fmt.Errorf("ollama: sending web search request: %w", err)
+		return nil, providererr.Wrap("ollama", c.model, nil, fmt.Errorf("ollama: sending web search request: %w", err))
 	}
 	defer resp.Body.Close()
 
 	body := io.LimitReader(resp.Body, crewai.MaxProviderResponseBytes)
 	data, err := io.ReadAll(body)
 	if err != nil {
-		return nil, fmt.Errorf("ollama: reading web search response: %w", err)
+		return nil, providererr.Wrap("ollama", c.model, resp, fmt.Errorf("ollama: reading web search response: %w", err))
 	}
 
 	if resp.StatusCode != http.StatusOK {
-		return nil, fmt.Errorf("ollama: web search HTTP %d", resp.StatusCode)
+		return nil, providererr.Wrap("ollama", c.model, resp, fmt.Errorf("ollama: web search HTTP %d", resp.StatusCode))
 	}
 
 	var parsed webSearchResponse
 	if err := json.Unmarshal(data, &parsed); err != nil {
-		return nil, fmt.Errorf("ollama: decoding web search response: %w", err)
+		return nil, providererr.Wrap("ollama", c.model, resp, fmt.Errorf("ollama: decoding web search response: %w", err))
 	}
 
 	hits := make([]crewai.SearchHit, len(parsed.Results))

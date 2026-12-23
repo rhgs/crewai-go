@@ -11,6 +11,7 @@ import (
 	"strings"
 
 	"github.com/rhgs/crewai-go"
+	"github.com/rhgs/crewai-go/internal/providererr"
 )
 
 type streamMessagesRequest struct {
@@ -96,14 +97,14 @@ func (c *Client) runStream(ctx context.Context, messages []crewai.Message, ch ch
 
 	resp, err := c.httpClient.Do(req)
 	if err != nil {
-		sendErr(fmt.Errorf("anthropic: sending request: %w", err))
+		sendErr(providererr.Wrap("anthropic", c.model, nil, fmt.Errorf("anthropic: sending request: %w", err)))
 		return
 	}
 	defer resp.Body.Close()
 
 	if resp.StatusCode != http.StatusOK {
 		_, _ = io.Copy(io.Discard, io.LimitReader(resp.Body, 4096))
-		sendErr(fmt.Errorf("anthropic: unexpected status %d", resp.StatusCode))
+		sendErr(providererr.Wrap("anthropic", c.model, resp, fmt.Errorf("anthropic: unexpected status %d", resp.StatusCode)))
 		return
 	}
 
@@ -143,7 +144,7 @@ func (c *Client) runStream(ctx context.Context, messages []crewai.Message, ch ch
 				} `json:"delta"`
 			}
 			if err := json.Unmarshal([]byte(data), &payload); err != nil {
-				sendErr(fmt.Errorf("anthropic: decoding stream chunk: %w", err))
+				sendErr(providererr.Wrap("anthropic", c.model, nil, fmt.Errorf("anthropic: decoding stream chunk: %w", err)))
 				return
 			}
 			if payload.Delta.Text == "" {
@@ -190,7 +191,7 @@ func (c *Client) runStream(ctx context.Context, messages []crewai.Message, ch ch
 			if msg == "" {
 				msg = "stream error"
 			}
-			sendErr(fmt.Errorf("anthropic: API error: %s", msg))
+			sendErr(providererr.API("anthropic", c.model, nil, payload.Error.Type, payload.Error.Message, fmt.Errorf("anthropic: API error: %s", msg)))
 			return
 		default:
 			// content_block_start/stop, ping — ignore
@@ -204,7 +205,7 @@ func (c *Client) runStream(ctx context.Context, messages []crewai.Message, ch ch
 		if ctx.Err() != nil {
 			return
 		}
-		sendErr(fmt.Errorf("anthropic: reading stream: %w", err))
+		sendErr(providererr.Wrap("anthropic", c.model, nil, fmt.Errorf("anthropic: reading stream: %w", err)))
 		return
 	}
 	if err := limited.Err(); err != nil {

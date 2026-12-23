@@ -10,6 +10,7 @@ import (
 	"net/http"
 
 	"github.com/rhgs/crewai-go"
+	"github.com/rhgs/crewai-go/internal/providererr"
 )
 
 // CallStream implements crewai.StreamingLLM. Uses NDJSON with stream:true.
@@ -73,14 +74,14 @@ func (c *Client) runStream(ctx context.Context, messages []crewai.Message, ch ch
 
 	resp, err := c.httpClient.Do(req)
 	if err != nil {
-		sendErr(fmt.Errorf("ollama: sending request: %w", err))
+		sendErr(providererr.Wrap("ollama", c.model, nil, fmt.Errorf("ollama: sending request: %w", err)))
 		return
 	}
 	defer resp.Body.Close()
 
 	if resp.StatusCode != http.StatusOK {
 		_, _ = io.Copy(io.Discard, io.LimitReader(resp.Body, 4096))
-		sendErr(fmt.Errorf("ollama: unexpected status %d", resp.StatusCode))
+		sendErr(providererr.Wrap("ollama", c.model, resp, fmt.Errorf("ollama: unexpected status %d", resp.StatusCode)))
 		return
 	}
 
@@ -101,11 +102,11 @@ func (c *Client) runStream(ctx context.Context, messages []crewai.Message, ch ch
 		}
 		var parsed chatResponse
 		if err := json.Unmarshal(line, &parsed); err != nil {
-			sendErr(fmt.Errorf("ollama: decoding stream chunk: %w", err))
+			sendErr(providererr.Wrap("ollama", c.model, nil, fmt.Errorf("ollama: decoding stream chunk: %w", err)))
 			return
 		}
 		if parsed.Error != "" {
-			sendErr(fmt.Errorf("ollama: API error: %s", parsed.Error))
+			sendErr(providererr.API("ollama", c.model, nil, "", parsed.Error, fmt.Errorf("ollama: API error: %s", parsed.Error)))
 			return
 		}
 		if parsed.Message.Content != "" {
@@ -135,7 +136,7 @@ func (c *Client) runStream(ctx context.Context, messages []crewai.Message, ch ch
 		if ctx.Err() != nil {
 			return
 		}
-		sendErr(fmt.Errorf("ollama: reading stream: %w", err))
+		sendErr(providererr.Wrap("ollama", c.model, nil, fmt.Errorf("ollama: reading stream: %w", err)))
 		return
 	}
 	if err := limited.Err(); err != nil {

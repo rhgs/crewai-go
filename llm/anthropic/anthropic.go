@@ -14,6 +14,7 @@ import (
 	"time"
 
 	"github.com/rhgs/crewai-go"
+	"github.com/rhgs/crewai-go/internal/providererr"
 )
 
 const (
@@ -138,26 +139,26 @@ func (c *Client) Call(ctx context.Context, messages []crewai.Message) (string, e
 
 	resp, err := c.httpClient.Do(req)
 	if err != nil {
-		return "", fmt.Errorf("anthropic: sending request: %w", err)
+		return "", providererr.Wrap("anthropic", c.model, nil, fmt.Errorf("anthropic: sending request: %w", err))
 	}
 	defer resp.Body.Close()
 
 	data, err := io.ReadAll(io.LimitReader(resp.Body, crewai.MaxProviderResponseBytes))
 	if err != nil {
-		return "", fmt.Errorf("anthropic: reading response: %w", err)
+		return "", providererr.Wrap("anthropic", c.model, resp, fmt.Errorf("anthropic: reading response: %w", err))
 	}
 
 	var parsed messagesResponse
 	if err := json.Unmarshal(data, &parsed); err != nil {
-		return "", fmt.Errorf("anthropic: decoding response (status %d): %w", resp.StatusCode, err)
+		return "", providererr.Wrap("anthropic", c.model, resp, fmt.Errorf("anthropic: decoding response (status %d): %w", resp.StatusCode, err))
 	}
 	crewai.ReportUsage(ctx, parsed.Usage.toUsage())
 	if parsed.Error != nil {
-		return "", fmt.Errorf("anthropic: API error: %s", parsed.Error.Message)
+		return "", providererr.API("anthropic", c.model, resp, parsed.Error.Type, parsed.Error.Message, fmt.Errorf("anthropic: API error: %s", parsed.Error.Message))
 	}
 	if resp.StatusCode != http.StatusOK {
 		// Do not echo the body: error payloads may contain request metadata.
-		return "", fmt.Errorf("anthropic: unexpected status %d", resp.StatusCode)
+		return "", providererr.Wrap("anthropic", c.model, resp, fmt.Errorf("anthropic: unexpected status %d", resp.StatusCode))
 	}
 
 	var b strings.Builder
@@ -359,26 +360,26 @@ func (c *Client) CallWithTools(ctx context.Context, messages []crewai.Message, t
 
 	resp, err := c.httpClient.Do(req)
 	if err != nil {
-		return nil, fmt.Errorf("anthropic: sending request: %w", err)
+		return nil, providererr.Wrap("anthropic", c.model, nil, fmt.Errorf("anthropic: sending request: %w", err))
 	}
 	defer resp.Body.Close()
 
 	body := io.LimitReader(resp.Body, crewai.MaxProviderResponseBytes)
 	data, err := io.ReadAll(body)
 	if err != nil {
-		return nil, fmt.Errorf("anthropic: reading response: %w", err)
+		return nil, providererr.Wrap("anthropic", c.model, resp, fmt.Errorf("anthropic: reading response: %w", err))
 	}
 
 	var parsed anthMessagesResponseWithTools
 	if err := json.Unmarshal(data, &parsed); err != nil {
-		return nil, fmt.Errorf("anthropic: decoding response (status %d): %w", resp.StatusCode, err)
+		return nil, providererr.Wrap("anthropic", c.model, resp, fmt.Errorf("anthropic: decoding response (status %d): %w", resp.StatusCode, err))
 	}
 	crewai.ReportUsage(ctx, parsed.Usage.toUsage())
 	if parsed.Error != nil {
-		return nil, fmt.Errorf("anthropic: API error: %s", parsed.Error.Message)
+		return nil, providererr.API("anthropic", c.model, resp, parsed.Error.Type, parsed.Error.Message, fmt.Errorf("anthropic: API error: %s", parsed.Error.Message))
 	}
 	if resp.StatusCode != http.StatusOK {
-		return nil, fmt.Errorf("anthropic: unexpected status %d", resp.StatusCode)
+		return nil, providererr.Wrap("anthropic", c.model, resp, fmt.Errorf("anthropic: unexpected status %d", resp.StatusCode))
 	}
 
 	// Extract text and tool_use blocks from the response.
@@ -490,14 +491,14 @@ func (c *Client) WebSearch(ctx context.Context, query string, max int) ([]crewai
 
 	resp, err := c.httpClient.Do(req)
 	if err != nil {
-		return nil, fmt.Errorf("anthropic: sending web search request: %w", err)
+		return nil, providererr.Wrap("anthropic", c.model, nil, fmt.Errorf("anthropic: sending web search request: %w", err))
 	}
 	defer resp.Body.Close()
 
 	body := io.LimitReader(resp.Body, crewai.MaxProviderResponseBytes)
 	data, err := io.ReadAll(body)
 	if err != nil {
-		return nil, fmt.Errorf("anthropic: reading web search response: %w", err)
+		return nil, providererr.Wrap("anthropic", c.model, resp, fmt.Errorf("anthropic: reading web search response: %w", err))
 	}
 
 	var parsed anthWebSearchResponse
@@ -505,16 +506,16 @@ func (c *Client) WebSearch(ctx context.Context, query string, max int) ([]crewai
 		// Prefer a clean status error over a decode error when the
 		// server already signalled failure — never echo the body.
 		if resp.StatusCode != http.StatusOK {
-			return nil, fmt.Errorf("anthropic: web search HTTP %d", resp.StatusCode)
+			return nil, providererr.Wrap("anthropic", c.model, resp, fmt.Errorf("anthropic: web search HTTP %d", resp.StatusCode))
 		}
-		return nil, fmt.Errorf("anthropic: decoding web search response: %w", err)
+		return nil, providererr.Wrap("anthropic", c.model, resp, fmt.Errorf("anthropic: decoding web search response: %w", err))
 	}
 	crewai.ReportUsage(ctx, parsed.Usage.toUsage())
 	if parsed.Error != nil {
-		return nil, fmt.Errorf("anthropic: API error: %s", parsed.Error.Message)
+		return nil, providererr.API("anthropic", c.model, resp, parsed.Error.Type, parsed.Error.Message, fmt.Errorf("anthropic: API error: %s", parsed.Error.Message))
 	}
 	if resp.StatusCode != http.StatusOK {
-		return nil, fmt.Errorf("anthropic: web search HTTP %d", resp.StatusCode)
+		return nil, providererr.Wrap("anthropic", c.model, resp, fmt.Errorf("anthropic: web search HTTP %d", resp.StatusCode))
 	}
 
 	// The content array has mixed types. We parse each raw block
